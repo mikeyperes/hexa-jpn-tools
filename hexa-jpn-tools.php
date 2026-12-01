@@ -3,7 +3,7 @@
  * Plugin Name: Hexa JPN Tools
  * Plugin URI: https://github.com/mikeyperes/hexa-jpn-tools
  * Description: JPN event management, host tools, and the authenticated Code.Hexa integration contract.
- * Version: 1.17.15
+ * Version: 1.17.16
  * Requires at least: 6.0
  * Requires PHP: 8.1
  * Author: Michael Peres
@@ -16,22 +16,16 @@
 
 declare(strict_types=1);
 
-defined('ABSPATH') || exit;
+if (!defined('ABSPATH') || defined('HEXA_JPN_TOOLS_PLUGIN_FILE')) {
+    return;
+}
 
-define('HEXA_JPN_TOOLS_VERSION', '1.17.15');
-define('HEXA_JPN_TOOLS_PLUGIN_FILE', __FILE__);
-define('HEXA_JPN_TOOLS_PLUGIN_DIR', plugin_dir_path(__FILE__));
-define('HEXA_JPN_TOOLS_PLUGIN_URL', plugin_dir_url(__FILE__));
-define('HEXA_JPN_TOOLS_PLUGIN_BASENAME', plugin_basename(__FILE__));
+require_once __DIR__ . '/src/Autoloader.php';
+\Hexa\JpnTools\Autoloader::register(__DIR__ . '/src');
+\Hexa\JpnTools\PluginMetadata::register(__FILE__);
 
-$hexaJpnCoreRoot = HEXA_JPN_TOOLS_PLUGIN_DIR . 'lib/hexa-wordpress-plugin-core';
+$hexaJpnCoreRoot = __DIR__ . '/lib/hexa-wordpress-plugin-core';
 require_once $hexaJpnCoreRoot . '/bootstrap.php';
-\hexa_plugin_core_register_package('hexa-jpn-tools', $hexaJpnCoreRoot);
-
-require_once HEXA_JPN_TOOLS_PLUGIN_DIR . 'src/Autoloader.php';
-\Hexa\JpnTools\Autoloader::register(HEXA_JPN_TOOLS_PLUGIN_DIR . 'src');
-
-register_activation_hook(HEXA_JPN_TOOLS_PLUGIN_FILE, [\Hexa\JpnTools\Migrations\Migration::class, 'activate']);
-register_deactivation_hook(HEXA_JPN_TOOLS_PLUGIN_FILE, [\Hexa\JpnTools\Migrations\Migration::class, 'deactivate']);
+hexa_plugin_core_register_package(\Hexa\JpnTools\PluginMetadata::SLUG, $hexaJpnCoreRoot);
 
 \Hexa\JpnTools\Plugin::register();

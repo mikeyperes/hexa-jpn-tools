@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Hexa\JpnTools\Integration;
 
+use Hexa\JpnTools\Admin\Dashboard;
+use Hexa\JpnTools\PluginMetadata;
 use Hexa\PluginCore\Calendar\CalendarModule;
 use Hexa\PluginCore\CoreBootstrap\CoreBootstrap;
 use Hexa\PluginCore\CorePackageUpdates\CorePackageAjaxController;
@@ -14,6 +16,9 @@ use Hexa\PluginCore\Map\MapModule;
 use Hexa\PluginCore\PluginUpdates\GitHubPluginUpdater;
 use Hexa\PluginCore\PluginUpdates\UpdaterAjaxController;
 use Hexa\PluginCore\PluginUpdates\UpdaterConfig;
+use Hexa\PluginCore\Sitemaps\SitemapModule;
+use Hexa\PluginCore\WpAdminTabs\CoreTabConfig;
+use Hexa\PluginCore\WpAdminTabs\CoreTabModule;
 
 final class CoreIntegration
 {
@@ -32,19 +37,28 @@ final class CoreIntegration
         }
 
         $context = new PluginContext([
-            'slug'        => 'hexa-jpn-tools',
+            'slug'        => PluginMetadata::SLUG,
             'basename'    => HEXA_JPN_TOOLS_PLUGIN_BASENAME,
             'version'     => HEXA_JPN_TOOLS_VERSION,
             'path'        => HEXA_JPN_TOOLS_PLUGIN_DIR,
             'url'         => plugin_dir_url(HEXA_JPN_TOOLS_PLUGIN_FILE),
-            'github_repo' => 'mikeyperes/hexa-jpn-tools',
-            'admin_page'  => admin_url('admin.php?page=notifications-dashboard'),
-            'capability'  => 'manage_options',
+            'github_repo' => PluginMetadata::REPO,
+            'admin_page'  => PluginMetadata::adminUrl(),
+            'capability'  => PluginMetadata::CAPABILITY,
         ]);
 
         self::$bootstrap = (new CoreBootstrap($context))
             ->add_module(new GitHubPluginUpdater(self::updaterConfig()))
-            ->add_module(new UpdaterAjaxController(self::updaterConfig()));
+            ->add_module(new UpdaterAjaxController(self::updaterConfig()))
+            ->add_module(new SitemapModule())
+            ->add_module(new CoreTabModule(new CoreTabConfig([
+                'tabs_filter' => Dashboard::TABS_FILTER,
+                'render_filter' => Dashboard::RENDER_FILTER,
+                'capability' => PluginMetadata::CAPABILITY,
+                'core_root' => HEXA_JPN_TOOLS_PLUGIN_DIR . 'lib/hexa-wordpress-plugin-core',
+                'readme_path' => HEXA_JPN_TOOLS_PLUGIN_DIR . 'lib/hexa-wordpress-plugin-core/README.md',
+                'library_path' => HEXA_JPN_TOOLS_PLUGIN_DIR . 'HEXA_PLUGIN_CORE_LIBRARY.md',
+            ])));
 
         if (class_exists(SearchModule::class)) {
             self::$bootstrap->add_module(new SearchModule());
@@ -73,15 +87,15 @@ final class CoreIntegration
 
         self::$updater = UpdaterConfig::from_plugin_file(
             HEXA_JPN_TOOLS_PLUGIN_FILE,
-            'mikeyperes/hexa-jpn-tools',
+            PluginMetadata::REPO,
             [
-                'plugin_slug' => 'hexa-jpn-tools',
-                'proper_folder_name' => 'hexa-jpn-tools',
+                'plugin_slug' => PluginMetadata::SLUG,
+                'proper_folder_name' => PluginMetadata::SLUG,
                 'runtime_folder_name' => dirname(HEXA_JPN_TOOLS_PLUGIN_BASENAME),
                 'plugin_basename' => HEXA_JPN_TOOLS_PLUGIN_BASENAME,
-                'canonical_plugin_basename' => 'hexa-jpn-tools/hexa-jpn-tools.php',
-                'plugin_starter_file' => 'hexa-jpn-tools.php',
-                'github_branch' => 'main',
+                'canonical_plugin_basename' => PluginMetadata::SLUG . '/' . PluginMetadata::MAIN_FILE,
+                'plugin_starter_file' => PluginMetadata::MAIN_FILE,
+                'github_branch' => PluginMetadata::BRANCH,
                 'requires' => '6.0',
                 'tested' => get_bloginfo('version'),
                 'requires_php' => '8.1',
@@ -105,7 +119,7 @@ final class CoreIntegration
             HEXA_JPN_TOOLS_PLUGIN_DIR . 'lib/hexa-wordpress-plugin-core',
             [
                 'github_repo' => 'mikeyperes/hexa-wordpress-plugin-core',
-                'github_branch' => 'main',
+                'github_branch' => PluginMetadata::BRANCH,
                 'nonce_action' => 'hexa_jpn_tools_core',
                 'nonce_param' => 'nonce',
                 'ajax_action_prefix' => 'hexa_jpn_tools_core',

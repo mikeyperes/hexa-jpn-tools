@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hexa\JpnTools\Hosts;
 
+use Hexa\JpnTools\Shortcodes\ShortcodeCatalog;
 use Hexa\JpnTools\Events\EventDates;
 use Hexa\JpnTools\Events\EventLightbox;
 use Hexa\JpnTools\Events\RecentlyAdded;
@@ -45,6 +46,7 @@ final class HostMap
 
     public function register(): void
     {
+        ShortcodeCatalog::profile('jpn_map', 'hexa_map', self::PROFILE, 'Host map', 'Shows host locations and event details.');
         if (!class_exists(MapRegistry::class)) {
             return;
         }

@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Hexa\JpnTools\Admin;
 
 use Hexa\JpnTools\Events\EventQueries;
+use Hexa\JpnTools\PluginMetadata;
+use Hexa\PluginCore\WpAdminAjax\AjaxGuard;
+use Hexa\PluginCore\WpAdminAjax\AjaxRequest;
+use Hexa\PluginCore\WpAdminComponents\CoreUi;
 use RuntimeException;
 use Throwable;
 use ZipArchive;
@@ -20,37 +24,28 @@ final class EventExports
 
     public function register(): void
     {
-        add_action('admin_enqueue_scripts', [$this, 'enqueue']);
         add_action('wp_ajax_' . self::ACTION, [$this, 'stream']);
         add_action('wp_ajax_export_todays_events', fn () => $this->legacyResponse('today'));
         add_action('wp_ajax_export_tomorrows_events', fn () => $this->legacyResponse('tomorrow'));
         add_action('wp_ajax_export_weeks_events', fn () => $this->legacyResponse('week'));
     }
 
-    public function enqueue(string $hook): void
+    /** Render export links only on the Notifications tab. */
+    public function render(): void
     {
-        if ($hook !== 'toplevel_page_notifications-dashboard' || !current_user_can('manage_options')) {
-            return;
+        $html = '';
+        foreach (['today' => __('Today', PluginMetadata::SLUG), 'tomorrow' => __('Tomorrow', PluginMetadata::SLUG), 'week' => __('Next 7 days', PluginMetadata::SLUG)] as $period => $label) {
+            $count = count($this->queries->forPeriod($period));
+            $html .= '<p>' . esc_html($label . ' (' . $count . ')') . ' <a class="button" href="'
+                . esc_url($this->url($period)) . '">' . esc_html__('Export photos', PluginMetadata::SLUG) . '</a></p>';
         }
-
-        wp_enqueue_style('hexa-jpn-admin', HEXA_JPN_TOOLS_PLUGIN_URL . 'assets/admin.css', [], HEXA_JPN_TOOLS_VERSION);
-        wp_enqueue_script('hexa-jpn-admin', HEXA_JPN_TOOLS_PLUGIN_URL . 'assets/admin.js', [], HEXA_JPN_TOOLS_VERSION, true);
-        wp_localize_script('hexa-jpn-admin', 'hexaJpnAdmin', [
-            'downloadUrl' => admin_url('admin-ajax.php'),
-            'action' => self::ACTION,
-            'nonce' => wp_create_nonce(self::NONCE_ACTION),
-            'counts' => [
-                'today' => count($this->queries->forPeriod('today')),
-                'tomorrow' => count($this->queries->forPeriod('tomorrow')),
-                'week' => count($this->queries->forPeriod('week')),
-            ],
-        ]);
+        echo CoreUi::card(['title' => __('Events', PluginMetadata::SLUG), 'body_html' => $html]);
     }
 
     public function stream(): void
     {
         $this->authorize();
-        $period = sanitize_key((string) ($_GET['period'] ?? ''));
+        $period = (new AjaxRequest())->key('period', '', 'get');
         if (!in_array($period, ['today', 'tomorrow', 'week'], true)) {
             wp_die(esc_html__('Invalid export period.', 'hexa-jpn-tools'), '', ['response' => 400]);
         }
@@ -76,21 +71,28 @@ final class EventExports
     public function legacyResponse(string $period): void
     {
         $this->authorize();
-        wp_send_json_success([
-            'zip_url' => add_query_arg([
-                'action' => self::ACTION,
-                'period' => $period,
-                'nonce' => wp_create_nonce(self::NONCE_ACTION),
-            ], admin_url('admin-ajax.php')),
-        ]);
+        wp_send_json_success(['zip_url' => $this->url($period)]);
     }
 
+    /** Generate the same nonce-bound download URL for both admin entry points. */
+    private function url(string $period): string
+    {
+        return add_query_arg([
+            'action' => self::ACTION,
+            'period' => $period,
+            'nonce' => wp_create_nonce(self::NONCE_ACTION),
+        ], admin_url('admin-ajax.php'));
+    }
+
+    /** Use the Core guard while keeping the historical WordPress nonce fields. */
     private function authorize(): void
     {
-        if (!current_user_can('manage_options')) {
-            wp_die(esc_html__('You do not have permission to export events.', 'hexa-jpn-tools'), '', ['response' => 403]);
-        }
-        check_ajax_referer(self::NONCE_ACTION, 'nonce');
+        AjaxGuard::require_access(
+            PluginMetadata::CAPABILITY,
+            self::NONCE_ACTION,
+            'nonce',
+            [__('You do not have permission to export events.', PluginMetadata::SLUG), 403],
+        );
     }
 
     private function createZip(array $events): string

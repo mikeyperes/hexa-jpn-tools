@@ -83,8 +83,12 @@ namespace Hexa\PluginCore\Search {
 }
 
 namespace {
-    require_once dirname(__DIR__) . '/src/Events/EventDates.php';
-    require_once dirname(__DIR__) . '/src/Search/SiteSearch.php';
+    $root = dirname(__DIR__);
+    require_once $root . '/src/Autoloader.php';
+    Hexa\JpnTools\Autoloader::register($root . '/src');
+    require_once $root . '/lib/hexa-wordpress-plugin-core/bootstrap.php';
+    hexa_plugin_core_register_package('test-jpn-site-search', $root . '/lib/hexa-wordpress-plugin-core');
+    HexaPluginCorePackageRegistry::resolve();
 
     use Hexa\JpnTools\Search\SiteSearch;
     use Hexa\PluginCore\SearchQuery\ElementorPublicTextIndex;
@@ -190,7 +194,13 @@ namespace {
 
     $plugin = (string) file_get_contents(dirname(__DIR__) . '/src/Plugin.php');
     $expect(str_contains($plugin, 'use Hexa\\JpnTools\\Search\\SiteSearch;'), 'the plugin bootstrap imports the site-search owner');
-    $expect(str_contains($plugin, '(new SiteSearch())->register();'), 'the plugin bootstrap starts the live-search profiles');
+    // Summary: check the bootstrap's named search service.
+    // Issue: the test expected an inline constructor after the instance was shared with EventFilters.
+    // Solution: assert registration and dependency injection so the fixture checks the active wiring.
+    // Test: tests/site-search.php.
+    $expect(str_contains($plugin, '$siteSearch = new SiteSearch();')
+        && str_contains($plugin, '$siteSearch->register();')
+        && str_contains($plugin, 'new EventFilters($relations, $siteSearch)'), 'the plugin boots one search service and shares it with the filters');
 
     if ($failures !== []) {
         fwrite(STDERR, sprintf("%d/%d search assertions failed.\n", count($failures), $assertions));

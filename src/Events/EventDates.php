@@ -17,6 +17,10 @@ final class EventDates
     /** Each site owns its event timezone (WordPress Settings → General); UTC only outside WordPress. */
     public static function timezoneName(): string
     {
+        // Summary: resolve the timezone from the current WordPress site.
+        // Issue: copied city sites used Miami's timezone for manifests, date parsing, and calendars.
+        // Solution: use WordPress's configured timezone everywhere, with UTC only outside WordPress.
+        // Test: tests/event-timezones.php.
         return function_exists('wp_timezone') ? wp_timezone()->getName() : 'UTC';
     }
 

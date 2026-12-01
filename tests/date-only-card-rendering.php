@@ -33,16 +33,18 @@ function get_post_meta(int $postId, string $key, bool $single = false): mixed
 }
 
 require_once dirname(__DIR__) . '/lib/hexa-wordpress-plugin-core/tests/support/fields.php';
-require dirname(__DIR__) . '/src/Events/EventDates.php';
-require dirname(__DIR__) . '/src/Hosts/HostContact.php';
-require dirname(__DIR__) . '/src/Content/AcfFields.php';
-
+// Summary: exercise date display through the same autoloader as WordPress.
+// Issue: the fixture required AcfFields.php after that file became a class alias.
+// Solution: load the alias through the plugin and observe the native Core Fields hook.
+// Test: tests/date-only-card-rendering.php.
+require dirname(__DIR__) . '/src/Autoloader.php';
+Hexa\JpnTools\Autoloader::register(dirname(__DIR__) . '/src');
 $fields = new Hexa\JpnTools\Content\AcfFields();
 $fields->register();
 
-$filter = $filters['acf/format_value/name=start_date'] ?? null;
+$filter = $filters['hexa_fields/format_value/name=start_date'] ?? null;
 if (!is_array($filter) || $filter['priority'] !== 20 || $filter['acceptedArgs'] !== 2) {
-    throw new RuntimeException('The precision-aware start-date formatter is not registered after ACF formatting.');
+    throw new RuntimeException('The precision-aware start-date formatter is not registered after Core Fields formatting.');
 }
 
 if ($fields->formatStartDate('January 14, 2027 12:00 am', 6248) !== 'January 14, 2027') {

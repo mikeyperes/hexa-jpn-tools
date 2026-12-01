@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hexa\JpnTools;
 
+use Hexa\JpnTools\Admin\Dashboard;
 use Hexa\JpnTools\Admin\EventAdmin;
 use Hexa\JpnTools\Admin\EventExports;
 use Hexa\JpnTools\Admin\HostRole;
@@ -17,7 +18,7 @@ use Hexa\JpnTools\Events\EventLightbox;
 use Hexa\JpnTools\Events\EventDates;
 use Hexa\JpnTools\Events\EventQueries;
 use Hexa\JpnTools\Events\EventRelations;
-use Hexa\JpnTools\Events\RecentlyAdded;
+use Hexa\JpnTools\Frontend\FrontendAssets;
 use Hexa\JpnTools\Frontend\PhotoDownloads;
 use Hexa\JpnTools\Frontend\Privacy;
 use Hexa\JpnTools\Frontend\Shortcodes;
@@ -33,12 +34,15 @@ use Hexa\JpnTools\Rest\OperationController;
 use Hexa\JpnTools\Rest\SystemController;
 use Hexa\JpnTools\Search\EventFilters;
 use Hexa\JpnTools\Search\SiteSearch;
+use Hexa\JpnTools\Sitemaps\SitemapTypes;
 
+/** Boots the JPN modules after WordPress selects the shared Core package. */
 final class Plugin
 {
     private static bool $registered = false;
     private static bool $booted = false;
 
+    /** Register lifecycle hooks once and defer feature boot until Core resolves. */
     public static function register(): void
     {
         if (self::$registered) {
@@ -46,6 +50,8 @@ final class Plugin
         }
 
         self::$registered = true;
+        register_activation_hook(HEXA_JPN_TOOLS_PLUGIN_FILE, [Migration::class, 'activate']);
+        register_deactivation_hook(HEXA_JPN_TOOLS_PLUGIN_FILE, [Migration::class, 'deactivate']);
         if (did_action('plugins_loaded')) {
             self::boot();
             return;
@@ -53,6 +59,7 @@ final class Plugin
         add_action('plugins_loaded', [self::class, 'boot'], 20);
     }
 
+    /** Compose site features and preserve the existing REST entry points. */
     public static function boot(): void
     {
         if (self::$booted) {
@@ -71,10 +78,12 @@ final class Plugin
         (new ContentFields())->register();
         (new HostRole())->register();
         (new EventAdmin($dates))->register();
-        (new EventExports($queries))->register();
+        $exports = new EventExports($queries);
+        $exports->register();
+        (new Dashboard($exports))->register();
+        SitemapTypes::register();
         (new NotificationDashboard($queries, $dates))->register();
         $relations->register();
-        (new RecentlyAdded())->register();
         $downloads = new PhotoDownloads($queries, $dates);
         $downloads->register();
         (new Shortcodes($queries, $dates, $downloads))->register();
@@ -88,7 +97,7 @@ final class Plugin
         $siteSearch->register();
         (new EventFilters($relations, $siteSearch))->register();
         (new LatestVideo())->register();
-        add_action('wp_enqueue_scripts', [self::class, 'enqueueFrontend']);
+        (new FrontendAssets())->register();
         (new Privacy())->register();
 
         $bindings = new EventBindings();
@@ -99,11 +108,5 @@ final class Plugin
         MigrationCommand::register();
 
         do_action('hexa_jpn_tools_booted');
-    }
-
-    /** One small site-wide stylesheet for JPN cards, banners, and directories. */
-    public static function enqueueFrontend(): void
-    {
-        wp_enqueue_style('hexa-jpn-frontend', HEXA_JPN_TOOLS_PLUGIN_URL . 'assets/frontend.css', [], HEXA_JPN_TOOLS_VERSION);
     }
 }

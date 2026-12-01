@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hexa\JpnTools\Search;
 
+use Hexa\JpnTools\Shortcodes\ShortcodeCatalog;
 use Hexa\JpnTools\Events\EventDates;
 use Hexa\PluginCore\SearchQuery\ElementorPublicTextIndex;
 use Hexa\PluginCore\QueryFilter\QuerySql;
@@ -28,6 +29,7 @@ final class SiteSearch
 
     public function register(): void
     {
+        ShortcodeCatalog::profile('jpn_site', 'hexa_search', self::PROFILE, 'Site search', 'Searches public JPN pages, events and services.');
         if (!class_exists(SearchRegistry::class)) {
             return;
         }

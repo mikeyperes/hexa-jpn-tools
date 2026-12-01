@@ -71,7 +71,11 @@ try {
     $manifestData = (array) $manifest->get_data();
     $expect($manifest->get_status() === 200, 'authenticated manifest returns HTTP 200');
     $expect(($manifestData['plugin']['name'] ?? null) === 'Hexa JPN Tools', 'manifest identifies Hexa JPN Tools');
-    $expect(($manifestData['plugin']['version'] ?? null) === '1.0.2', 'manifest exposes plugin version 1.0.2');
+    // Summary: check the manifest's live version value.
+    // Issue: the fixture referred to its historical release and failed after version bumps.
+    // Solution: compare the response to the release metadata in this plugin checkout.
+    // Test: tests/wp-rest-fixture.php.
+    $expect(($manifestData['plugin']['version'] ?? null) === \Hexa\JpnTools\PluginMetadata::VERSION, 'manifest exposes the current plugin version');
     $expect(($manifestData['plugin']['slug'] ?? null) === 'hexa-jpn-tools', 'manifest exposes the canonical plugin slug');
     $expect(($manifestData['timezone'] ?? null) === EventDates::timezoneName(), 'manifest exposes the event timezone');
     $manifestJson = (string) wp_json_encode($manifestData);
@@ -142,8 +146,13 @@ try {
     $relatedPostId = (int) $relatedPostId;
     $createdPosts[] = $relatedPostId;
 
+    // Summary: use a thumbnail fixture that WordPress can render as an image.
+    // Issue: the latest attachment may be the daily campaign's MP4, which is not a valid post thumbnail.
+    // Solution: restrict the fixture lookup to image MIME types while keeping the REST request unchanged.
+    // Test: tests/wp-rest-fixture.php.
     $attachmentIds = get_posts([
         'post_type' => 'attachment',
+        'post_mime_type' => 'image',
         'post_status' => 'inherit',
         'posts_per_page' => 1,
         'fields' => 'ids',

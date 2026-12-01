@@ -17,11 +17,7 @@ final class RecentlyAdded
     public const LABEL = '🆕 NEW · Recently added';
     public const SHORT_LABEL = '🆕 NEW';
 
-    public function register(): void
-    {
-        add_action('wp_enqueue_scripts', [self::class, 'enqueue']);
-    }
-
+    /** Load the marker styles and expiry script for views that show the marker. */
     public static function enqueue(): void
     {
         wp_enqueue_style('hexa-jpn-recently-added', HEXA_JPN_TOOLS_PLUGIN_URL . 'assets/recently-added.css', [], HEXA_JPN_TOOLS_VERSION);
@@ -56,6 +52,9 @@ final class RecentlyAdded
     public static function marker(int $eventId, string $class = 'jpn-new', bool $short = false): string
     {
         $until = self::until($eventId);
+        if ($until > 0 && function_exists('wp_enqueue_style') && !is_admin()) {
+            self::enqueue();
+        }
 
         return $until > 0
             ? '<span class="' . esc_attr($class) . '" data-jpn-new-until="' . esc_attr((string) $until) . '">' . esc_html($short ? self::SHORT_LABEL : self::LABEL) . '</span>'

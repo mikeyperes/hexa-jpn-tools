@@ -24,13 +24,13 @@ $migration = $read('src/Migrations/Migration.php');
 $expect(str_contains($main, 'Plugin Name: Hexa JPN Tools'), 'display name is canonical');
 $expect(str_contains($main, 'GitHub Plugin URI: https://github.com/mikeyperes/hexa-jpn-tools'), 'GitHub updater points at the canonical repository');
 $expect(str_contains($main, "Text Domain: hexa-jpn-tools"), 'text domain matches the folder slug');
-$expect(str_contains($main, "hexa_plugin_core_register_package('hexa-jpn-tools'"), 'vendored Hexa WP Core is registered');
+$expect(str_contains($main, "hexa_plugin_core_register_package(\\Hexa\\JpnTools\\PluginMetadata::SLUG"), 'vendored Hexa WP Core is registered');
 $coreVersion = trim($read('lib/hexa-wordpress-plugin-core/VERSION'));
 $expect(version_compare($coreVersion, '3.13.0', '>='), 'vendored Hexa WP Core includes native Elementor search and public-text indexing');
 $expect(str_contains($core, 'CalendarModule'), 'the Hexa WP Core calendar module is wired');
 $expect(str_contains($read('src/Events/EventCalendar.php'), "CalendarRegistry::register(self::PROFILE"), 'the JPN event calendar registers a Core calendar profile');
-$expect(str_contains($core, "'slug'        => 'hexa-jpn-tools'"), 'Core PluginContext uses the canonical slug');
-$expect(str_contains($core, "'github_repo' => 'mikeyperes/hexa-jpn-tools'"), 'Core PluginContext uses the canonical repository');
+$expect(str_contains($core, "'slug'        => PluginMetadata::SLUG"), 'Core PluginContext uses the canonical slug');
+$expect(str_contains($core, "'github_repo' => PluginMetadata::REPO"), 'Core PluginContext uses the canonical repository');
 $expect(str_contains($core, 'GitHubPluginUpdater'), 'plugin updater is delegated to Hexa WP Core');
 $expect(str_contains($core, 'CorePackageAjaxController'), 'Core package updater is delegated to Hexa WP Core');
 

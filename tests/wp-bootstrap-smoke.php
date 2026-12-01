@@ -69,7 +69,14 @@ update_option('hexa_jpn_plugin_version', '0.0.0', false);
 Hexa\JpnTools\Migrations\Migration::maybeUpgrade();
 $expect(get_option('hexa_jpn_plugin_version') === HEXA_JPN_TOOLS_VERSION, 'plugin upgrade records the current plugin version');
 $rewriteRules = (array) get_option('rewrite_rules', []);
-$expect(isset($rewriteRules['event/([^/]+)/?$']), 'plugin upgrade refreshes the event permalink rule');
+// Summary: check that an event permalink is routed by the generated WordPress rewrite rules.
+// Issue: modern WordPress emits an optional pagination group in the event rule.
+// Solution: match a representative event path against the actual rule and query target.
+// Test: tests/wp-bootstrap-smoke.php.
+$eventRules = array_filter($rewriteRules, static function ($query, $pattern): bool {
+    return str_contains($query, 'event=$matches[1]') && preg_match('~^' . $pattern . '~', 'event/fixture-event/') === 1;
+}, ARRAY_FILTER_USE_BOTH);
+$expect($eventRules !== [], 'plugin upgrade refreshes the event permalink rule');
 
 (new Hexa\JpnTools\Content\AcfFields())->registerFields();
 $expect(is_array(\Hexa\PluginCore\Fields\FieldGroups::get_group('group_6768f6933c3ea')), 'historical Event ACF group is registered locally');

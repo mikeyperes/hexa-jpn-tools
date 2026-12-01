@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hexa\JpnTools\Events;
 
+use Hexa\JpnTools\Shortcodes\ShortcodeCatalog;
 use Hexa\PluginCore\Calendar\CalendarRegistry;
 
 /**
@@ -25,6 +26,7 @@ final class EventCalendar
 
     public function register(): void
     {
+        ShortcodeCatalog::profile('jpn_calendar', 'hexa_calendar', self::PROFILE, 'Event calendar', 'Shows the month calendar and event details.');
         if (!class_exists(CalendarRegistry::class)) {
             return;
         }

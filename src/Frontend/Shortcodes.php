@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hexa\JpnTools\Frontend;
 
+use Hexa\JpnTools\Shortcodes\ShortcodeCatalog;
 use Hexa\JpnTools\Events\EventDates;
 use Hexa\JpnTools\Events\EventQueries;
 use Hexa\JpnTools\Events\RecentlyAdded;
@@ -17,19 +18,19 @@ final class Shortcodes
 
     public function register(): void
     {
-        add_shortcode('events-photos', [$this, 'photos']);
-        add_shortcode('jpn_upcoming_event_banner', [$this, 'banner']);
-        add_shortcode('jpn_event_venue', [$this, 'venue']);
-        add_shortcode('jpn_event_time_range', [$this, 'timeRange']);
-        add_shortcode('jpn_event_photos', [$this, 'eventPhotos']);
-        add_shortcode('jpn_event_badges', [$this, 'badges']);
-        add_shortcode('jpn_event_recent', [$this, 'recent']);
-        add_shortcode('jpn_event_facts', [$this, 'facts']);
-        add_shortcode('jpn_event_actions', [$this, 'actions']);
-        add_shortcode('jpn_event_field', [$this, 'eventField']);
-        add_shortcode('jpn_event_date_stack', [$this, 'dateStack']);
-        add_shortcode('jpn_event_place', [$this, 'place']);
-        add_shortcode('jpn_event_flyer', [$this, 'flyer']);
+        ShortcodeCatalog::add('events-photos', [$this, 'photos'], 'Event photo grid', 'Shows photos from recent events.', 'days="7"');
+        ShortcodeCatalog::add('jpn_upcoming_event_banner', [$this, 'banner'], 'Upcoming event banner', 'Shows details for the next upcoming event.');
+        ShortcodeCatalog::add('jpn_event_venue', [$this, 'venue'], 'Event venue', 'Shows the venue for the event in context.');
+        ShortcodeCatalog::add('jpn_event_time_range', [$this, 'timeRange'], 'Event time range', 'Shows the time range for the event in context.');
+        ShortcodeCatalog::add('jpn_event_photos', [$this, 'eventPhotos'], 'Event photos', 'Shows the gallery for the event in context.');
+        ShortcodeCatalog::add('jpn_event_badges', [$this, 'badges'], 'Event badges', 'Shows recent, featured, or kids badges.');
+        ShortcodeCatalog::add('jpn_event_recent', [$this, 'recent'], 'Recently added badge', 'Shows the expiring badge for recently published events.');
+        ShortcodeCatalog::add('jpn_event_facts', [$this, 'facts'], 'Event facts', 'Shows event time, place, host and audience.');
+        ShortcodeCatalog::add('jpn_event_actions', [$this, 'actions'], 'Event actions', 'Shows RSVP and event details links.');
+        ShortcodeCatalog::add('jpn_event_field', [$this, 'eventField'], 'Event field', 'Shows a selected public value from the event in context.', 'key="when"');
+        ShortcodeCatalog::add('jpn_event_date_stack', [$this, 'dateStack'], 'Event date stack', 'Shows the date and time in a stacked layout.');
+        ShortcodeCatalog::add('jpn_event_place', [$this, 'place'], 'Event location', 'Shows the event location and venue.');
+        ShortcodeCatalog::add('jpn_event_flyer', [$this, 'flyer'], 'Event flyer', 'Shows the featured flyer with the shared image viewer.');
     }
 
     /** Scalar current-event value for native Elementor Loop Item controls. */
@@ -91,7 +92,6 @@ final class Shortcodes
             return '';
         }
 
-        $this->enqueueStyle();
         $html = $recent;
         foreach ($badges as $type => $label) {
             $html .= '<span class="jpn-badge jpn-badge--' . esc_attr($type) . '">' . esc_html($label) . '</span>';
@@ -134,7 +134,6 @@ final class Shortcodes
             __('Who', 'hexa-jpn-tools') => esc_html($this->flag($eventId, 'kids_event') ? __('Kids & families', 'hexa-jpn-tools') : __('All ages', 'hexa-jpn-tools')),
         ], static fn(string $value): bool => $value !== '');
 
-        $this->enqueueStyle();
         $html = '';
         foreach ($facts as $label => $value) {
             $html .= '<div><dt>' . esc_html((string) $label) . '</dt><dd>' . $value . '</dd></div>';
@@ -151,7 +150,6 @@ final class Shortcodes
             return '';
         }
 
-        $this->enqueueStyle();
         $time = '';
         if (get_post_meta($eventId, 'start_date_precision', true) !== 'date') {
             $time = '<span class="jpn-ds__time"><b>' . esc_html($this->dates->formatTimestamp($start, 'g:i')) . '</b><small>'
@@ -168,10 +166,6 @@ final class Shortcodes
     public function flyer(): string
     {
         $eventId = $this->currentEventId();
-        if ($eventId > 0) {
-            $this->enqueueStyle();
-        }
-
         return $eventId > 0 ? ImageZoom::html((int) get_post_thumbnail_id($eventId), [
             'class' => 'jpn-flyer', 'fit' => 'contain', 'loading' => 'eager', 'sizes' => '(max-width: 767px) 100vw, 640px', 'alt' => get_the_title($eventId),
             'delay' => 400,
@@ -240,7 +234,6 @@ final class Shortcodes
             return '';
         }
 
-        $this->enqueueStyle();
         return '<div class="jpn-place">' . $rows . '</div>';
     }
 
@@ -252,7 +245,6 @@ final class Shortcodes
             return '';
         }
 
-        $this->enqueueStyle();
         $link = trim((string) get_post_meta($eventId, 'link', true));
         $html = $link !== ''
             ? '<a class="jpn-btn jpn-btn--primary" href="' . esc_url($this->normalizeUrl($link, '')) . '" target="_blank" rel="noopener">' . esc_html__('RSVP', 'hexa-jpn-tools') . ' <span aria-hidden="true">↗</span></a>'
@@ -279,7 +271,6 @@ final class Shortcodes
             return '';
         }
 
-        $this->enqueueStyle();
         $items = '';
         foreach ($ids as $attachmentId) {
             $full = wp_get_attachment_image_url($attachmentId, 'full');
@@ -308,7 +299,6 @@ final class Shortcodes
             return '<p>' . esc_html__('No events found for this period.', 'hexa-jpn-tools') . '</p>';
         }
 
-        $this->enqueueStyle();
         // download="yes": a "Save all photos" button and a ZIP link above the photos.
         $toolbar = $this->downloads !== null && in_array(strtolower((string) $attributes['download']), ['yes', '1', 'true'], true)
             ? $this->downloads->toolbar((int) $attributes['days'])
@@ -343,7 +333,6 @@ final class Shortcodes
             return '';
         }
 
-        $this->enqueueStyle();
         $event = $events[0];
         $title = get_the_title($event->ID);
         $venue = $this->eventVenue($event->ID, $title);
@@ -462,8 +451,4 @@ final class Shortcodes
         };
     }
 
-    private function enqueueStyle(): void
-    {
-        wp_enqueue_style('hexa-jpn-frontend', HEXA_JPN_TOOLS_PLUGIN_URL . 'assets/frontend.css', [], HEXA_JPN_TOOLS_VERSION);
-    }
 }

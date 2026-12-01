@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hexa\JpnTools\Frontend;
 
+use Hexa\JpnTools\Shortcodes\ShortcodeCatalog;
 use Hexa\JpnTools\Events\EventDates;
 use Hexa\JpnTools\Events\EventQueries;
 use Hexa\JpnTools\Events\RecentlyAdded;
@@ -21,7 +22,7 @@ final class WhatsAppFeed
 
     public function register(): void
     {
-        add_shortcode('jpn_whatsapp_feed', [$this, 'render']);
+        ShortcodeCatalog::add('jpn_whatsapp_feed', [$this, 'render'], 'WhatsApp feed', 'Renders the event payload for the daily feed design.');
     }
 
     public function render(): string

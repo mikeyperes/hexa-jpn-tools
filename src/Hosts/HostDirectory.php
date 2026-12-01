@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Hexa\JpnTools\Hosts;
 
+use Hexa\JpnTools\Frontend\FrontendAssets;
+use Hexa\JpnTools\Shortcodes\ShortcodeCatalog;
 use Hexa\JpnTools\Events\EventDates;
 use Hexa\JpnTools\Events\RecentlyAdded;
 use Hexa\JpnTools\Rest\HostController;
@@ -31,9 +33,9 @@ final class HostDirectory
 
     public function register(): void
     {
-        add_shortcode('jpn_event_host', [$this, 'eventHost']);
-        add_shortcode('jpn_host_field', [$this, 'hostField']);
-        add_shortcode('jpn_host_url', [$this, 'hostUrl']);
+        ShortcodeCatalog::add('jpn_event_host', [$this, 'eventHost'], 'Event host', 'Shows the event host card or a selected value.');
+        ShortcodeCatalog::add('jpn_host_field', [$this, 'hostField'], 'Host field', 'Shows a selected public host value.', 'key="website"');
+        ShortcodeCatalog::add('jpn_host_url', [$this, 'hostUrl'], 'Host URL', 'Shows a public link for the host in context.');
         add_action('wp_enqueue_scripts', [$this, 'enqueueClaimScript']);
         if (!class_exists(SearchRegistry::class)) {
             return;
@@ -86,6 +88,8 @@ final class HostDirectory
             'class' => 'jpn-hosts-directory',
         ];
         SearchRegistry::register(self::PROFILE, $config);
+        ShortcodeCatalog::profile('jpn_hosts', 'hexa_search', self::PROFILE, 'Host directory', 'Shows the searchable host listing.');
+        ShortcodeCatalog::profile('jpn_hosts_claim', 'hexa_search', self::CLAIM_PROFILE, 'Claim directory', 'Shows the host list on the Claim a Profile page.');
 
         // Claim a profile: the same search, with a compact card whose action fills the claim form.
         SearchRegistry::register(self::CLAIM_PROFILE, array_merge($config, [
@@ -111,6 +115,11 @@ final class HostDirectory
         }
         $source = (string) get_post_field('post_content', $id) . (string) get_post_meta($id, '_elementor_data', true);
         if (str_contains($source, self::CLAIM_PROFILE)) {
+            // Summary: keep the scoped directory stylesheet ahead of Elementor's page styles.
+            // Issue: footer loading made the plugin button CSS override the existing claim layout.
+            // Solution: enqueue early only when the configured claim directory is used on this page.
+            // Test: the Claim a Profile browser style comparison.
+            FrontendAssets::enqueueStyle();
             wp_enqueue_script('hexa-jpn-claim-profile', HEXA_JPN_TOOLS_PLUGIN_URL . 'assets/claim-profile.js', [], HEXA_JPN_TOOLS_VERSION, true);
         }
     }

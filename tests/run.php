@@ -32,6 +32,7 @@ require_once $root . '/src/Events/EventDates.php';
 require_once $root . '/src/Events/EventQueries.php';
 require_once $root . '/src/Events/EventRelations.php';
 require_once $root . '/src/Admin/NotificationDashboard.php';
+require_once $root . '/src/PluginMetadata.php';
 require_once $root . '/src/Frontend/Privacy.php';
 require_once $root . '/src/Rest/EventBindings.php';
 require_once $root . '/src/Rest/EventController.php';
@@ -140,12 +141,10 @@ $expect(str_contains($bootstrap, 'Plugin Name: Hexa JPN Tools'), 'prepared boots
 $headerVersion = preg_match('/^[ \t*#@\/]*Version:\s*([^\r\n*]+)/mi', $bootstrap, $versionMatch) === 1
     ? trim($versionMatch[1])
     : '';
-$constantVersion = preg_match("/define\('HEXA_JPN_TOOLS_VERSION',\s*'([^']+)'\)/", $bootstrap, $constantMatch) === 1
-    ? trim($constantMatch[1])
-    : '';
-$expect($headerVersion !== '' && $headerVersion === $constantVersion, 'plugin header and version constant match');
+$constantVersion = \Hexa\JpnTools\PluginMetadata::VERSION;
+$expect($headerVersion !== '' && $headerVersion === $constantVersion, 'plugin header and metadata version match');
 $expect(str_contains($bootstrap, '\\Hexa\\JpnTools\\Plugin::register();'), 'plugin bootstrap registers the isolated namespaced plugin');
-$expect(str_contains($bootstrap, "hexa_plugin_core_register_package('hexa-jpn-tools'"), 'plugin registers its vendored Hexa WP Core candidate');
+$expect(str_contains($bootstrap, "hexa_plugin_core_register_package(\\Hexa\\JpnTools\\PluginMetadata::SLUG"), 'plugin registers its vendored Hexa WP Core candidate');
 
 if ($failures !== []) {
     fwrite(STDERR, sprintf("%d/%d assertions failed.\n", count($failures), $assertions));

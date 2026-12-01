@@ -1,28 +1,79 @@
 # Hexa JPN Tools
 
-Hexa JPN Tools owns each JPN city's WordPress-specific event, host, notification,
-shortcode, and Code.Hexa integration behavior. The plugin replaces the legacy
-`jpn-structure` plugin without changing its event post type, taxonomies, field
-keys, shortcodes, options, or stored content.
+> Feature base for HWS Skills. Read before building on this plugin; use or
+> extend these features instead of rebuilding them.
+
+**Purpose:** Manages JPN events, host profiles, public listings, and Code integration for the current WordPress site.
+
+**Admin:** WP Admin → JPN Tools.
+
+**Depends on:** WordPress and bundled Hexa WP Core. Existing Elementor designs use the plugin's shortcodes and queries.
+
+## Design examples and styling
+
+- [Event filters and appearance](docs/event-filters.md)
+- [Scope, asset handles and verification](docs/asset-loading.md)
+- See the site's event, host, calendar, map, feed, and photo pages for the current designs.
 
 ## Features
 
-- Hexa WP Core 3.68.0 provides editable email templates and expiring signed confirmations for the submissions workflow.
+### JPN Tools dashboard
 
-- PHP's local error log stays on the site and is excluded from Git and new releases.
-- Hexa WP Core 3.64.0 registers and edits the existing event and host fields with their original keys.
+- **Does:** Shows Notifications, Latest Video, Shortcodes, Sitemaps, Update Center and Hexa Core in one settings page. Earlier dashboard links redirect to the corresponding tab.
+- **Use:** The Notifications tab preserves the stored message fields and exports event photo ZIPs for Today, Tomorrow and the next seven days.
+- **Extend:** `hexa_jpn_tools_dashboard_tabs`, `hexa_jpn_tools_render_dashboard_tab`, and `hexa_jpn_tools_dashboard_tab_groups` add and arrange sections.
+- **Code:** `src/Admin/Dashboard.php`, `src/Admin/EventExports.php`.
 
-- Any JPN city site: the plugin names no city. Visible labels (the WhatsApp feed sender and notification, the site search heading) use the site's own name, and photo ZIP downloads are named after the site's domain.
-- City timezone: event parsing, calendar filters, current-day boundaries and the integration manifest follow WordPress Settings > General. Date maintenance preserves that setting.
-- City map view: the host map opens on the city saved in the option `hexa_jpn_map_view` (`{"center":[lat,lng],"zoom":n}`); without it, the whole United States.
+### Events, services, hosts and areas
 
-- Events: JPN event post type, fields and the "Recently added" marker for events published in the last 24 hours.
-- Timeline pieces: `[jpn_event_date_stack]`, `[jpn_event_place]`, `[jpn_event_facts]`, `[jpn_event_actions]`, `[jpn_event_badges]`, `[jpn_event_time_range]`, `[jpn_event_venue]`, `[jpn_event_host]`, `[jpn_event_field]`, `[jpn_event_recent]`, `[jpn_event_photos]`.
-- Event flyer (`[jpn_event_flyer]`): Core ImageZoom thumbnail; on hover a 0.4 s countdown ring, then a preview with an explainer line and the event details beside the flyer (title, when, where, host, short description, clickable RSVP and event page links), in JPN green; it stays open while the pointer is on it and closes when the pointer leaves or on a click outside; click or tap opens the full-screen viewer.
-- Hosts: host directory, host profile fields (`[jpn_host_field]`, `[jpn_host_url]`), profile claiming and the host map.
-- Events quick filters (`[jpn_event_filters]`): above the Elementor loop with Query ID `jpn_home_upcoming_events`, kids events are hidden until visitors switch on "Show kids events"; visitors also search, pick Today, Tomorrow, This week and/or This month, and tick one or more locations; the loop narrows in place without a page reload and "View more" keeps the filters. Location counts cover upcoming events only and empty locations are hidden. Built on Hexa WP Core's one search; `style="none"` drops the JPN look. Markup: [docs/event-filters.md](docs/event-filters.md).
-- Event calendar (today's day is outlined in the accent colour with its date in a filled badge; the event popup has Previous event and Next event buttons with the event's place in the month ("4 of 18"), steps smoothly with the next photo already loaded, and keeps the open event in the address, `?hlb=<event ID>`, so a reload or shared link reopens it), site search, latest events video, upcoming event banner and the WhatsApp feed (`[jpn_whatsapp_feed]`; new messages slide the older ones up without moving the page).
-- Code.Hexa REST contract (`hexa-jpn/v1`) for authenticated event and settings sync.
+- **Does:** Registers event and service post types, the area taxonomy, and the existing event and host fields with their stored keys and permalinks.
+- **Use:** WordPress Events, Services, and Users. Event time calculations use the site's configured timezone.
+- **Code:** `src/ContentTypes/`.
+
+### Pages and sitemaps
+
+- **Does:** Catalogs ordinary pages and declares Rank Math recommendations for the plugin's event, service and area sitemaps.
+- **Use:** JPN Tools → Sitemaps. The page catalog is available to site setup and preserves existing page designs.
+- **Code:** `src/Pages/PageTypes.php`, `src/Sitemaps/SitemapTypes.php`.
+
+### Event cards, dates, photos and flyer
+
+- **Does:** Renders event time and location, RSVP links, host details, recent event badges, photos, and the flyer viewer.
+- **Use:** See JPN Tools → Shortcodes for examples, or the Elementor shortcode and query notes below.
+- **Style:** `.jpn-ds`, `.jpn-facts`, `.jpn-host`, `.jpn-badges`, `.jpn-flyer`. Use `style="none"` to skip loading the shared style for a supported shortcode.
+- **Code:** `src/Frontend/Shortcodes.php`, `src/Hosts/HostDirectory.php`, `src/Events/RecentlyAdded.php`.
+
+### Host directory and Claim a Profile listing
+
+- **Use:** `[hexa_search id="jpn_hosts"]` or `[hexa_search id="jpn_hosts_claim"]` for the searchable host directory and claim listing.
+- **Code:** `src/Hosts/HostDirectory.php`.
+
+### Event quick filters and live site search
+
+- **Use:** `[jpn_event_filters]` above the existing Elementor loop, or `[hexa_search id="jpn_site"]` on the search page.
+- **Style:** `style="none"` omits the JPN quick-filter styling.
+- **Code:** `src/Search/EventFilters.php`, `src/Search/SiteSearch.php`.
+
+### Event calendar and host map
+
+- **Use:** `[hexa_calendar id="jpn_events"]` for the calendar and `[hexa_map id="jpn_hosts"]` for the host map.
+- **Switch:** The map opens at the center and zoom stored in `hexa_jpn_map_view`. A site without a saved view starts with the United States.
+- **Code:** `src/Events/EventCalendar.php`, `src/Hosts/HostMap.php`.
+
+### WhatsApp-style feed and latest event video
+
+- **Use:** `[jpn_whatsapp_feed]` for the feed and `[jpn_latest_video]` for the current campaign export. The feed uses the site's WordPress name.
+- **Code:** `src/Frontend/WhatsAppFeed.php`, `src/Content/LatestVideo.php`.
+
+### Code integration
+
+- **Does:** Exposes the authenticated `hexa-jpn/v1` REST contract for Code.
+- **Use:** See the REST operations below.
+- **Code:** `src/Rest/`, `src/Security/IntegrationAccess.php`.
+
+## Internals
+
+Hexa WP Core supplies the shared admin tabs, shortcode catalog, sitemaps, updater, AJAX authorization, email templates, and signed actions.
 
 ## Identity
 
@@ -57,8 +108,7 @@ emails, raw host access codes, database credentials, or authentication state.
 
 ## Hexa WP Core
 
-The plugin vendors and registers Hexa WordPress Plugin Core (3.29.4: the host
-directory runs on WordPress's own user query). Core owns package
+The plugin vendors and registers Hexa WordPress Plugin Core. Core owns package
 selection, plugin update behavior, Core package update behavior, runtime
 identity, and shared safety checks. JPN-specific event and host behavior stays
 under `Hexa\JpnTools`.

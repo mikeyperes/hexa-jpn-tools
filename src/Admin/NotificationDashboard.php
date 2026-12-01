@@ -6,6 +6,8 @@ namespace Hexa\JpnTools\Admin;
 
 use Hexa\JpnTools\Events\EventDates;
 use Hexa\JpnTools\Events\EventQueries;
+use Hexa\JpnTools\PluginMetadata;
+use Hexa\PluginCore\WpAdminAjax\AjaxRequest;
 
 final class NotificationDashboard
 {
@@ -15,25 +17,15 @@ final class NotificationDashboard
 
     public function register(): void
     {
-        \Hexa\PluginCore\Fields\Hooks::on('init', [$this, 'registerOptionsPage']);
         \Hexa\PluginCore\Fields\Hooks::on('save_post', [$this, 'refreshMessage'], 20);
-    }
-
-    public function registerOptionsPage(): void
-    {
-        \Hexa\PluginCore\Fields\OptionsPages::add([
-            'page_title' => __('Notifications Dashboard', 'hexa-jpn-tools'),
-            'menu_slug' => 'notifications-dashboard',
-            'capability' => 'manage_options',
-            'redirect' => false,
-        ]);
     }
 
     public function refreshMessage(mixed $postId): void
     {
         if ($postId !== 'options'
-            || sanitize_key((string) ($_GET['page'] ?? '')) !== 'notifications-dashboard'
-            || !current_user_can('manage_options')) {
+            || (new AjaxRequest())->key('page', '', 'get') !== PluginMetadata::ADMIN_PAGE
+            || (new AjaxRequest())->key('tab', 'notifications', 'get') !== 'notifications'
+            || !current_user_can(PluginMetadata::CAPABILITY)) {
             return;
         }
 

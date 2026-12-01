@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Hexa\JpnTools\Content;
 
+use Hexa\JpnTools\Shortcodes\ShortcodeCatalog;
 use Hexa\PluginCore\Fields\Field;
 use Hexa\PluginCore\Fields\FieldGroups;
 use Hexa\PluginCore\Fields\Hooks;
-use Hexa\PluginCore\Fields\OptionsPages;
 use Hexa\PluginCore\PublicComponents\RelativeTime;
 
 /**
@@ -31,7 +31,7 @@ final class LatestVideo
     public function register(): void
     {
         Hooks::on('init', [$this, 'registerFields']);
-        add_shortcode(self::SHORTCODE, [$this, 'render']);
+        ShortcodeCatalog::add(self::SHORTCODE, [$this, 'render'], 'Latest events video', 'Shows the latest exported event video.', 'download="Download video"');
 
         if (defined('WP_CLI') && WP_CLI) {
             \WP_CLI::add_command('hexa-jpn video publish', [$this, 'cliPublish']);
@@ -41,14 +41,6 @@ final class LatestVideo
 
     public function registerFields(): void
     {
-        OptionsPages::add_sub([
-            'page_title' => __('Latest Events Video', 'hexa-jpn-tools'),
-            'menu_title' => __('Latest Video', 'hexa-jpn-tools'),
-            'menu_slug' => self::PAGE,
-            'parent_slug' => 'notifications-dashboard',
-            'capability' => 'manage_options',
-        ]);
-
         FieldGroups::add([
             'key' => 'group_jpn_latest_video',
             'title' => __('Latest Events Video', 'hexa-jpn-tools'),

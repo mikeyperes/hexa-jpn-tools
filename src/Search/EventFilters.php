@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hexa\JpnTools\Search;
 
+use Hexa\JpnTools\Shortcodes\ShortcodeCatalog;
 use Hexa\JpnTools\Events\EventDates;
 use Hexa\JpnTools\Events\EventRelations;
 use Hexa\PluginCore\QueryFilter\QuerySql;
@@ -48,7 +49,7 @@ final class EventFilters
         add_filter(SearchModule::TARGET_FILTER, [$this, 'markLoop'], 10, 2);
         add_action('elementor/query/' . self::LOOP_QUERY_ID, [$this, 'hideKidsByDefault'], 20);
         add_action('pre_get_posts', [$this, 'limitToUpcoming'], 20);
-        add_shortcode(self::SHORTCODE, [$this, 'render']);
+        ShortcodeCatalog::add(self::SHORTCODE, [$this, 'render'], 'Event filters', 'Filters the existing Elementor event loop by date, area and audience.', 'style="none"');
     }
 
     public function registerProfile(): void
