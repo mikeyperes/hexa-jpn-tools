@@ -11,6 +11,8 @@ use InvalidArgumentException;
 use Throwable;
 
 final class SignedActionPage {
+    private const PATH = 'hexa-confirm-action';
+
     private SignedActionLinks $links;
 
     /** Configure one POST-only decision callback and one visible label per action. */
@@ -27,10 +29,32 @@ final class SignedActionPage {
         $this->links = $links ?? new SignedActionLinks( $route, home_url( '/' ), wp_salt( 'auth' ), new WpTokenStore() );
     }
 
-    /** Register the identical endpoint for signed-in and signed-out readers. */
+    /** Register the front-end endpoint and preserve the original admin-post hooks. */
     public function register(): void {
+        add_action( 'parse_request', [ $this, 'dispatch_public' ], 1 );
         add_action( 'admin_post_' . $this->route, [ $this, 'dispatch' ] );
         add_action( 'admin_post_nopriv_' . $this->route, [ $this, 'dispatch' ] );
+    }
+
+    /**
+     * Summary: handle signed confirmation on a front-end WordPress path.
+     * Issue: servers that restrict wp-admin return 404 to signed-out administrators before WordPress runs admin-post.
+     * Solution: recognize one dedicated path and action in parse_request, ahead of canonical redirects.
+     * Test: tests/signed-actions.php and signed-out HTTP acceptance.
+     */
+    public function dispatch_public( \WP $wp ): void {
+        if ( self::PATH !== trim( (string) $wp->request, '/' ) ) {
+            return;
+        }
+        $source = 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ? 'post' : 'get';
+        if ( $this->route === ( new AjaxRequest() )->key( 'action', '', $source ) ) {
+            $this->dispatch();
+        }
+    }
+
+    /** Resolve the standalone front-end form target on this WordPress site. */
+    private function endpoint(): string {
+        return home_url( '/' . self::PATH . '/' );
     }
 
     /** Produce an email URL for a known action and host-owned record. */
@@ -38,7 +62,7 @@ final class SignedActionPage {
         if ( ! isset( $this->labels[ $action ] ) ) {
             throw new InvalidArgumentException( 'Unknown confirmation action.' );
         }
-        return add_query_arg( [ 'action' => $this->route, 'token' => $this->links->issue( $record, $action ) ], admin_url( 'admin-post.php' ) );
+        return add_query_arg( [ 'action' => $this->route, 'token' => $this->links->issue( $record, $action ) ], $this->endpoint() );
     }
 
     /** Deliver a private response that cannot be cached, indexed, or embedded. */
@@ -48,6 +72,7 @@ final class SignedActionPage {
         $token   = $request->raw( 'token', '', 'POST' === $method ? 'post' : 'get' );
         $result  = $this->response( $method, is_string( $token ) ? $token : '' );
 
+        do_action( 'litespeed_control_set_nocache', 'Signed action confirmation' );
         status_header( $result['status'] );
         nocache_headers();
         header( 'Cache-Control: no-store, private, max-age=0', true );
@@ -77,7 +102,7 @@ final class SignedActionPage {
         }
 
         if ( 'GET' === $method ) {
-            $form = '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">'
+            $form = '<form method="post" action="' . esc_url( $this->endpoint() ) . '">'
                 . '<input type="hidden" name="action" value="' . esc_attr( $this->route ) . '">'
                 . '<input type="hidden" name="token" value="' . esc_attr( $token ) . '">'
                 . '<button type="submit">' . esc_html( $this->labels[ $claims['action'] ] ) . '</button></form>';

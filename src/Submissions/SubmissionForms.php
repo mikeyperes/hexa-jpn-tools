@@ -18,6 +18,7 @@ final class SubmissionForms
     public const EVENT_SHORTCODE = 'jpn_submit_event';
     public const CLAIM_SHORTCODE = 'jpn_claim_profile_form';
     public const ACTION = PluginMetadata::PREFIX . '_submit';
+    private const PATH = 'jpn-submission-request';
     private bool $claimLinkPrinted = false;
 
     /** Share field validation, protection and storage across both forms. */
@@ -33,6 +34,7 @@ final class SubmissionForms
     {
         ShortcodeCatalog::add(self::EVENT_SHORTCODE, [$this, 'event'], 'Submit an event', 'Renders the protected event intake form.');
         ShortcodeCatalog::add(self::CLAIM_SHORTCODE, [$this, 'claim'], 'Claim a profile form', 'Renders the protected host claim form.');
+        add_action('parse_request', [$this, 'dispatchPublic'], 1);
         add_action('admin_post_' . self::ACTION, [$this, 'handle']);
         add_action('admin_post_nopriv_' . self::ACTION, [$this, 'handle']);
         add_action('elementor/theme/after_do_archive', [$this, 'claimLink']);
@@ -59,6 +61,27 @@ final class SubmissionForms
     public function claim(array|string $attributes = []): string
     {
         return $this->render('claim', (array) $attributes);
+    }
+
+    /**
+     * Summary: route public form POSTs through WordPress's front controller.
+     * Issue: Miami denies logged-out requests under wp-admin, including admin-post.php.
+     * Solution: accept only the configured action on the dedicated public path with the same form guards.
+     * Test: tests/wp-submissions.php and signed-out form acceptance.
+     */
+    public function dispatchPublic(\WP $wp): void
+    {
+        if (trim((string) $wp->request, '/') !== self::PATH) {
+            return;
+        }
+        do_action('litespeed_control_set_nocache', 'JPN submission POST');
+        nocache_headers();
+        $action = (new AjaxRequest())->key('action', '', 'post');
+        if ($action === self::ACTION) {
+            $this->handle();
+        }
+        status_header(405);
+        exit;
     }
 
     /** Accept an authorized POST and send the user back to the matching site page. */
@@ -151,7 +174,7 @@ final class SubmissionForms
             $html .= '<p class="jpn-submission-note">' . esc_html__('If you post your events on Instagram, please skip this form. We pick up those events automatically.', PluginMetadata::SLUG) . '</p>';
         }
 
-        $html .= '<form method="post" data-jpn-submission="' . esc_attr($type) . '" action="' . esc_url(admin_url('admin-post.php')) . '">'
+        $html .= '<form method="post" data-jpn-submission="' . esc_attr($type) . '" action="' . esc_url(home_url('/' . self::PATH . '/')) . '">'
             . '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">'
             . '<input type="hidden" name="submission_type" value="' . esc_attr($type) . '">'
             . wp_nonce_field(self::ACTION . '_' . $type, 'jpn_form_nonce', false, false)

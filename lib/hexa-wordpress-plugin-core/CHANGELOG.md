@@ -1,3 +1,7 @@
+## 3.68.2 - 2026-12-01
+
+- Use a dedicated public WordPress confirmation route on sites that restrict access to wp-admin.
+
 ## 3.68.1 - 2026-12-01
 
 - Add repeatable, status-tracked form submissions and moderation receipts.

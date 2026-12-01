@@ -31,6 +31,7 @@ and call `url($record, $action)` when composing an email. For example, use a
 stable submission ID as the record, with `approve` and `deny` as action keys.
 
 The signed token is bound to the site, route, record, action and expiration.
+New links use the front-end /hexa-confirm-action/ path and also work on sites that restrict wp-admin. Existing admin-post hooks remain for older links on servers that allow them.
 Only its hash and expiration are stored, without autoloading. GET reads the
 token and displays the button without changing storage. POST atomically
 consumes the matching token before calling the host. A link can be consumed

@@ -30,7 +30,7 @@
 - **Code:** src/EmailTemplates/.
 
 ### Signed action links
-- **Does:** Issues a seven-day, record- and action-bound link with a standalone confirmation. The action requires a POST, with one atomic token claim.
+- **Does:** Issues a seven-day, record- and action-bound link with a standalone confirmation served on the site's public front end. The action requires a POST, with one atomic token claim.
 - **Use:** Register a SignedActionPage with host-defined actions, then generate each link from its record and action. See [the signed action contract](docs/email-templates-and-signed-actions.md#signed-actions).
 - **Code:** src/SignedActions/.
 

@@ -28,7 +28,7 @@ $expect($workflow instanceof SubmissionWorkflow, 'The installed public workflow 
 $base = new SubmissionStore();
 $store = $base->moderated(SubmissionConfig::COLLECTION);
 $forms = new SubmissionForms(new SubmissionInput(new EventDates()), new SubmissionProtection($base), $workflow);
-$expect(str_contains($forms->event(), 'cf-turnstile'), 'Event shortcode renders a real Turnstile challenge.');
+$expect(str_contains($forms->event(), 'cf-turnstile') && str_contains($forms->event(), '/jpn-submission-request/'), 'Event shortcode renders a real Turnstile challenge.');
 $expect(str_contains($forms->claim(), 'data-jpn-submission="claim"'), 'Claim shortcode renders the local form.');
 $expect(isset($GLOBALS['wp_filter']['admin_post_nopriv_' . SubmissionForms::ACTION]), 'Signed-out submission uses the installed WordPress handler.');
 $expect(isset($GLOBALS['wp_filter']['admin_post_nopriv_' . SubmissionWorkflow::ACTION]), 'Signed-out review uses the Core confirmation route.');

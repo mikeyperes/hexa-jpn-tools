@@ -7,7 +7,8 @@ the selected WordPress host ID to the claim form, and a host's author page
 links to the same form with its host selected.
 
 The forms use the site's HWS Base Tools Turnstile widget, a WordPress nonce,
-and separate IP and sender rate limits. WordPress keeps each distinct intake
+and separate IP and sender rate limits. The public form POST and signed
+confirmations use front-end WordPress paths, including when wp-admin is restricted. WordPress keeps each distinct intake
 in the Core moderated store. A reviewer sees domain and duplicate hints in
 Submissions and can approve or deny through the dashboard or a seven-day
 signed link. A link opens a cookie-free confirmation page. Only confirming

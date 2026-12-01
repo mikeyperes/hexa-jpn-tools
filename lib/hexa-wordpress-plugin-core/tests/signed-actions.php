@@ -66,8 +66,8 @@ final class SignedActionTestDatabase {
 /** Record both public route registrations. */
 function add_action( string $name, callable $callback ): void { $GLOBALS['hooks'][ $name ] = $callback; }
 
-/** Return the site's test-only admin endpoint. */
-function admin_url( string $path ): string { return 'https://example.test/wp-admin/' . $path; }
+/** Return the fixture's public WordPress origin. */
+function home_url( string $path ): string { return 'https://example.test' . $path; }
 
 /** Represent the query arguments of a generated action link. */
 function add_query_arg( array $args, string $url ): string { return $url . '?' . http_build_query( $args ); }
@@ -110,6 +110,7 @@ $page = new SignedActionPage( 'test_review', [ 'approve' => 'Approve', 'deny' =>
     return true;
 }, $links );
 $page->register();
+check( isset( $hooks['parse_request'] ), 'Signed confirmations register a public front-end handler' );
 check( isset( $hooks['admin_post_test_review'], $hooks['admin_post_nopriv_test_review'] ), 'Both WordPress route hooks' );
 
 $approve = $links->issue( '128', 'approve' );
@@ -147,6 +148,7 @@ check( 2 === count( $recorded ), 'Invalid and expired links never call the host'
 
 $url = $page->url( '130', 'approve' );
 parse_str( parse_url( $url, PHP_URL_QUERY ), $items );
+check( '/hexa-confirm-action/' === parse_url( $url, PHP_URL_PATH ), 'Generated email URL uses the public path' );
 check( 'test_review' === $items['action'] && '130' === $links->verify( $items['token'] )['record'], 'Generated WordPress URL identifies the route and record' );
 
 $failurePage = new SignedActionPage( 'test_review', [ 'approve' => 'Approve' ], static fn(): bool => false, $links, 'https://example.test/wp-admin/admin.php?page=review' );
