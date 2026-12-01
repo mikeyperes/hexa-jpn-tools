@@ -35,21 +35,22 @@ final class SubmissionInput
         ];
 
         return match ($type) {
-            'event' => $payload + $this->event($input),
+            'event' => $payload + $this->event($input, $source === 'email'),
             'claim' => $payload + $this->claim($input),
             default => throw new InvalidArgumentException('Unknown submission type.'),
         };
     }
 
     /** Shape one event for the WordPress reviewer and Code pending queue. */
-    private function event(array $input): array
+    private function event(array $input, bool $allowMissingStart): array
     {
         $title = $this->text($input, 'title', 200);
         $start = $this->date($input, 'start_date');
         $end = $this->date($input, 'end_date');
         $link = $this->scalar($input['external_url'] ?? '');
         $link = $link === '' ? '' : esc_url_raw($link, ['http', 'https']);
-        if ($title === '' || $start === null || ($end !== null && $end['timestamp'] < $start['timestamp'])) {
+        if ($title === '' || (!$allowMissingStart && $start === null)
+            || ($end !== null && ($start === null || $end['timestamp'] < $start['timestamp']))) {
             throw new InvalidArgumentException('Enter an event title and a start time before the end time.');
         }
 
@@ -58,10 +59,10 @@ final class SubmissionInput
             // Issue: a date-only input was stored as midnight and the review email displayed a time.
             // Solution: preserve precision separately from the Code fields so an explicit midnight remains timed.
             // Test: tests/wp-review-emails.php checks a date-only start and a timed midnight end.
-            'date_precision' => ['start' => $start['precision'], 'end' => $end['precision'] ?? ''],
+            'date_precision' => ['start' => $start['precision'] ?? '', 'end' => $end['precision'] ?? ''],
             'fields' => [
                 'title' => $title,
-                'start_date' => $start['storage'],
+                'start_date' => $start['storage'] ?? '',
                 'end_date' => $end['storage'] ?? '',
                 'description' => mb_substr(sanitize_textarea_field($this->scalar($input['description'] ?? '')), 0, 8000),
                 'location_name' => $this->text($input, 'location_name', 200),

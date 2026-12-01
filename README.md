@@ -78,6 +78,11 @@
 - **Does:** Gives reviewers the host profile, recent events, claimant or event details, flyer and likely duplicates, with an exact dashboard link. Reply-To uses the submitter's address.
 - **Configure:** Edit or preview Profile claim review and Event submission review in JPN Tools → Emails.
 
+### Inbound email
+
+- **Does:** Saves Cloudflare-routed email and its flyer, when supplied, to the same moderation queue. Automated replies require verified sender authentication.
+- **Configure:** Enable only on the city's site after its Code endpoint and exact Email Routing rule are ready. See [submission configuration](docs/submissions.md).
+
 ### Host portal
 
 - **Does:** Gives a signed-in host My Profile, My Events, and Submit an Event. The host can update their logo, public details, and social accounts. Instagram is the first field because it supplies the event scan.

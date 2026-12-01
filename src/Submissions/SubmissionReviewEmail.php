@@ -69,6 +69,11 @@ final class SubmissionReviewEmail
 
         $flyerId = (int) ($payload['flyer_id'] ?? 0);
         $photo = $profile === [] ? '' : self::hostPhoto((int) $profile['id']);
+        if ($payload['source'] === 'email') {
+            $sender['Automated reply'] = !empty($payload['reply'])
+                ? 'Enabled · SPF, DKIM and DMARC passed.'
+                : 'Disabled · Sender authentication could not be verified.';
+        }
         return [
             'host_profile_url' => $profile['url'] ?? '',
             'host_photo_url' => $photo,

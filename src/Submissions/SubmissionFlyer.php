@@ -15,6 +15,7 @@ final class SubmissionFlyer
     private const MAX_PIXELS = 32_000_000;
     private const MIMES = ['jpg|jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
     private const MARKER = '_' . PluginMetadata::PREFIX . '_submitted_flyer';
+    private const DELIVERY = '_' . PluginMetadata::PREFIX . '_email_flyer_delivery';
 
     /** Accept only an actual WordPress media upload with a verified image type and size. */
     public function upload(): int
@@ -41,6 +42,59 @@ final class SubmissionFlyer
             throw new RuntimeException('WordPress did not record the submission attachment.');
         }
         return $id;
+    }
+
+    /** Sideload one verified email attachment and reuse it when the signed delivery is replayed. */
+    public function acceptInbound(string $delivery, array $flyer): int
+    {
+        $existing = get_posts([
+            'post_type' => 'attachment', 'post_status' => 'inherit', 'fields' => 'ids',
+            'meta_key' => self::DELIVERY, 'meta_value' => $delivery, 'posts_per_page' => 1,
+        ]);
+        if ($existing !== []) {
+            return (int) $existing[0];
+        }
+
+        $content = $flyer['content'] ?? null;
+        $mime = $flyer['mime'] ?? null;
+        $extensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+        if (!is_string($content) || strlen($content) > self::MAX_BYTES * 4 / 3
+            || !is_string($mime) || !isset($extensions[$mime])) {
+            throw new InvalidArgumentException('Invalid email flyer attachment.');
+        }
+        $bytes = base64_decode($content, true);
+        if ($bytes === false || $bytes === '' || strlen($bytes) > self::MAX_BYTES) {
+            throw new InvalidArgumentException('Invalid email flyer attachment.');
+        }
+        require_once ABSPATH . 'wp-admin/includes/file.php';
+        require_once ABSPATH . 'wp-admin/includes/image.php';
+        require_once ABSPATH . 'wp-admin/includes/media.php';
+        $name = 'submitted-flyer-' . substr($delivery, 0, 12) . '.' . $extensions[$mime];
+        $path = wp_tempnam($name);
+        if (!$path) {
+            throw new RuntimeException('The received flyer could not be staged.');
+        }
+        try {
+            if (file_put_contents($path, $bytes) !== strlen($bytes)) {
+                throw new RuntimeException('The received flyer could not be staged.');
+            }
+            if (self::inspect($path) !== $mime) {
+                throw new InvalidArgumentException('The received flyer MIME type does not match the image.');
+            }
+            $id = media_handle_sideload(['name' => $name, 'tmp_name' => $path, 'type' => $mime, 'error' => UPLOAD_ERR_OK, 'size' => strlen($bytes)], 0);
+            if (is_wp_error($id) || $id <= 0) {
+                throw new RuntimeException('WordPress could not save the received flyer.');
+            }
+            if (!add_post_meta($id, self::MARKER, '1', true) || !add_post_meta($id, self::DELIVERY, $delivery, true)) {
+                wp_delete_attachment($id, true);
+                throw new RuntimeException('WordPress could not bind the received flyer to the delivery.');
+            }
+            return $id;
+        } finally {
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
     }
 
     /** Load only a submission-owned validated attachment into the signed JSON request. */

@@ -43,7 +43,9 @@ final class SubmissionsModule
         $emails->register();
         $workflow->register();
         $admin->register();
-        (new SubmissionForms(new SubmissionInput(new EventDates()), new SubmissionProtection($base), $workflow))->register();
+        $input = new SubmissionInput(new EventDates());
+        (new SubmissionForms($input, new SubmissionProtection($base), $workflow))->register();
+        (new InboundEmail($input, $store, $workflow))->register();
 
         add_filter(Dashboard::TABS_FILTER, static fn (array $tabs): array => $tabs + [
             'submissions' => __('Submissions', PluginMetadata::SLUG),

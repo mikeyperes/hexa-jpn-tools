@@ -44,6 +44,19 @@ details, event fields, the flyer, and likely duplicates. Individual fields,
 review actions, and the exact dashboard link are also available as
 shortcodes in the editor. A claim can include an optional message. Date-only events show a calendar date and timed events show their local time.
 
+## Inbound email
+
+Enable `hexa_jpn_tools_inbound_email_enabled` only after the city has a
+configured Code connection. The Code integration signs a request to
+`/wp-json/hexa-jpn-inbound/v1/email`, including the exact city, request body,
+and timestamp. Email deliveries have a stable receipt identity and use the
+same moderation list, review links, and decision templates.
+
+Email can include one JPG, PNG or WebP flyer up to 3 MB. Missing dates stay
+blank for Code's pending queue. Automated sender replies require SPF
+for MAIL FROM, DKIM and DMARC to pass. Staff review mail retains the sender
+Reply-To and shows whether automated replies are enabled.
+
 ## Host portal
 
 A site that enables the host portal can place `[jpn_host_sign_in]` on its
