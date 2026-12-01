@@ -38,6 +38,7 @@ final class SubmissionInput
 
         return match ($type) {
             'event' => $payload + [
+                'whatsapp_number' => SubmissionWhatsApp::normalize($this->scalar($input['whatsapp_number'] ?? '')),
                 'extraction_status' => 'failed',
                 'fields' => ['description' => mb_substr(sanitize_textarea_field($this->scalar($input['description'] ?? '')), 0, 8000)],
             ],

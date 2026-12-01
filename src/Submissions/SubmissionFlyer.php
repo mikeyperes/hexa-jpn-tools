@@ -11,7 +11,8 @@ use RuntimeException;
 
 final class SubmissionFlyer
 {
-    public const MAX_BYTES = 3 * 1024 * 1024;
+    public const MAX_BYTES = 10 * 1024 * 1024;
+    private const EMAIL_MAX_BYTES = 3 * 1024 * 1024;
     private const MAX_PIXELS = 32_000_000;
     private const MIMES = ['jpg|jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
     private const MARKER = '_' . PluginMetadata::PREFIX . '_submitted_flyer';
@@ -55,12 +56,12 @@ final class SubmissionFlyer
         $content = $flyer['content'] ?? null;
         $mime = $flyer['mime'] ?? null;
         $extensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-        if (!is_string($content) || strlen($content) > self::MAX_BYTES * 4 / 3
+        if (!is_string($content) || strlen($content) > self::EMAIL_MAX_BYTES * 4 / 3
             || !is_string($mime) || !isset($extensions[$mime])) {
             throw new InvalidArgumentException('Invalid email flyer attachment.');
         }
         $bytes = base64_decode($content, true);
-        if ($bytes === false || $bytes === '' || strlen($bytes) > self::MAX_BYTES) {
+        if ($bytes === false || $bytes === '' || strlen($bytes) > self::EMAIL_MAX_BYTES) {
             throw new InvalidArgumentException('Invalid email flyer attachment.');
         }
         require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -100,7 +101,8 @@ final class SubmissionFlyer
         if ((string) get_post_meta($id, self::MARKER, true) !== '1') {
             throw new RuntimeException('This is not a submitted flyer.');
         }
-        $file = (string) get_attached_file($id);
+        // WordPress may create a scaled display attachment while keeping the validated upload.
+        $file = wp_get_original_image_path($id) ?: (string) get_attached_file($id);
         $mime = self::inspect($file);
         $bytes = file_get_contents($file);
         if ($bytes === false) {
@@ -122,7 +124,7 @@ final class SubmissionFlyer
     {
         $size = is_file($path) ? filesize($path) : false;
         if ($size === false || $size <= 0 || $size > self::MAX_BYTES) {
-            throw new InvalidArgumentException('Flyers must be JPG, PNG, or WebP images under 3 MB.');
+            throw new InvalidArgumentException('Flyers must be JPG, PNG, or WebP images up to 10 MB.');
         }
         $image = @getimagesize($path);
         if ($image === false || !in_array($image['mime'], self::MIMES, true) || $image[0] * $image[1] > self::MAX_PIXELS) {

@@ -7,6 +7,7 @@ namespace Hexa\JpnTools\Submissions;
 
 use Hexa\JpnTools\Pages\PageTypes;
 use Hexa\JpnTools\PluginMetadata;
+use Hexa\PluginCore\Fields\Field;
 
 final class SubmissionConfig
 {
@@ -47,9 +48,18 @@ final class SubmissionConfig
         return $page === null ? '' : home_url('/' . $page['slug'] . '/');
     }
 
-    /** Use the standard sign-in entry until the city's branded portal is enabled. */
+    /** Use the site's configured WordPress login for hosts and administrators. */
     public static function login(): string
     {
-        return (string) apply_filters(PluginMetadata::PREFIX . '_host_login_url', wp_login_url());
+        return wp_login_url();
+    }
+
+    /** Link the public form to the city's existing direct WhatsApp contact. */
+    public static function whatsAppContact(): string
+    {
+        $url = (string) Field::get('whatsapp_url', 'option');
+        return preg_match('~\Ahttps://wa\.me/([1-9][0-9]{7,14})/?\z~Di', $url, $matches) === 1
+            ? SubmissionWhatsApp::link($matches[1])
+            : '';
     }
 }

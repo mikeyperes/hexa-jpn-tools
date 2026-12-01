@@ -136,7 +136,7 @@ final class SubmissionEmails
             'approve_link' => 'https://example.test/approve',
             'deny_link' => 'https://example.test/deny',
             'dashboard_link' => 'https://example.test/submissions',
-            'login_link' => 'https://example.test/sign-in',
+            'login_link' => 'https://example.test/hexa-admin/',
             'username' => 'example-host',
             'reset_link' => 'https://example.test/set-password',
             'deny_reason' => 'The date is outside the publication window.',

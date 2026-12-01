@@ -67,7 +67,7 @@
 
 ### Event submissions and profile claims
 
-- **Does:** Saves protected forms locally, displays pending, approved and denied submissions, and sends editable review and decision emails. Event submitters provide name, email, a flyer and optional details. Code extracts event facts before review. Profile claims collect Instagram, then save the approved handle to the host profile. Private host drafts use the site's existing administrator capability.
+- **Does:** Saves protected forms locally, displays pending, approved and denied submissions, and sends editable review and decision emails. Event submitters provide name, email and a flyer up to 10 MB. They can include a WhatsApp number and event details, or send the event to the site’s configured WhatsApp number. Code extracts event facts before review. Profile claims collect Instagram, then save the approved handle to the host profile. Private host drafts use the site's existing administrator capability.
 - **Switch:** The site's `hexa_jpn_tools_submissions_enabled` setting. Ships off.
 - **Use:** `[jpn_submit_event]` and `[jpn_claim_profile_form]`. Administrators use JPN Tools → Submissions and Emails. Host profiles link to the selected claim form.
 - **Style:** See [submissions](docs/submissions.md). Both shortcodes accept `style="none"` and keep the form markup.
@@ -75,7 +75,7 @@
 
 ### Review emails
 
-- **Does:** Gives reviewers the host profile, recent events, claimant or event details, flyer and likely duplicates, with an exact dashboard link. Reply-To uses the submitter's address.
+- **Does:** Gives reviewers the host profile, recent events, claimant or event details, flyer and likely duplicates, with an exact dashboard link. An event submitter’s WhatsApp number links directly to their chat. Reply-To uses the submitter's address.
 - **Configure:** Edit or preview Profile claim review and Event submission review in JPN Tools → Emails.
 
 ### Inbound email
@@ -87,8 +87,7 @@
 
 - **Does:** Gives a signed-in host My Profile, My Events, and Submit an Event. The host can update their logo, public details, and social accounts. Instagram is the first field because it supplies the event scan.
 - **Switch:** The site's `hexa_jpn_tools_host_portal_enabled` setting. Ships off.
-- **Use:** `[jpn_host_sign_in]` on the public sign-in page. The existing staff-controlled `jpn_auto_approve` flag skips local review for a signed-in host.
-- **Sign-in page:** WordPress's own sign-in form in Hexa WP Core's dark sign-in card (`LoginCard`): the brand logo, "Host sign-in" with one muted line, styled fields and Remember me, a full-width accent button and a centered "Forgot your password?". A wrong password returns to the page with a red notice in the card (`?login=failed`); `?loggedout=true` shows a green one. Logo and colors come from the site's saved Core login theme, which HWS Base Tools' Dark branded login edits. `style="none"` prints the same HTML without plugin CSS.
+- **Use:** Hosts and administrators use the configured WordPress sign-in (`/hexa-admin/` in Miami). Hosts land on My Profile. The existing staff-controlled `jpn_auto_approve` flag skips local review for a signed-in host.
 - **Code:** `src/Hosts/HostPortal.php`, `src/Hosts/HostPortalAccess.php`, `src/Hosts/HostProfile.php`.
 
 ### Code integration

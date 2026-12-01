@@ -166,7 +166,7 @@ final class SubmissionForms
             'received' => __('Thank you. We received your submission.', PluginMetadata::SLUG),
             'protection' => __('The security check could not be completed. Wait a few minutes and try again.', PluginMetadata::SLUG),
             'invalid' => $type === 'event'
-                ? __('Enter your name and a valid email, then upload a JPG, PNG, or WebP flyer up to 3 MB.', PluginMetadata::SLUG)
+                ? __('Enter your name and a valid email, then upload a JPG, PNG, or WebP flyer up to 10 MB. Include the country code if you enter a WhatsApp number.', PluginMetadata::SLUG)
                 : __('Check the required fields and enter a valid Instagram profile or @handle.', PluginMetadata::SLUG),
             'failed' => __('We could not verify the submission. Reload the page and try again.', PluginMetadata::SLUG),
             default => '',
@@ -183,6 +183,11 @@ final class SubmissionForms
 
         if ($type === 'event') {
             $html .= '<p class="jpn-submission-note">' . esc_html__('If you post your events on Instagram, please skip this form. We pick up those events automatically.', PluginMetadata::SLUG) . '</p>';
+            $whatsApp = SubmissionConfig::whatsAppContact();
+            if ($whatsApp !== '') {
+                /* translators: %s: site WhatsApp number linked to the chat. */
+                $html .= '<p class="jpn-submission-note">' . sprintf(esc_html__('You can also send your event on WhatsApp at %s.', PluginMetadata::SLUG), $whatsApp) . '</p>';
+            }
         }
 
         $html .= '<form method="post" enctype="multipart/form-data" data-jpn-submission="' . esc_attr($type) . '" action="' . esc_url(home_url('/' . self::PATH . '/')) . '">'
@@ -201,7 +206,8 @@ final class SubmissionForms
     /** Ask for the flyer and give the sender one place to supply any missing facts. */
     private function eventFields(): string
     {
-        return '<label>' . esc_html__('Event flyer (image, up to 3 MB)', PluginMetadata::SLUG)
+        return $this->field('whatsapp_number', __('WhatsApp number (optional, include country code)', PluginMetadata::SLUG), 'tel', false, 32)
+            . '<label>' . esc_html__('Event flyer (image, up to 10 MB)', PluginMetadata::SLUG)
             . '<input type="file" name="flyer" accept="image/jpeg,image/png,image/webp" required></label>'
             . '<div><label for="jpn-event-description">' . esc_html__('Description / additional information', PluginMetadata::SLUG) . '</label>'
             . '<p id="jpn-event-description-help" class="jpn-submission-note">'

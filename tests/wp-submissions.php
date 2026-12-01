@@ -42,9 +42,12 @@ $forms = new SubmissionForms(new SubmissionInput(new EventDates()), new Submissi
 $expect(str_contains($forms->event(), 'cf-turnstile') && str_contains($forms->event(), '/jpn-submission-request/'), 'Event shortcode renders a real Turnstile challenge.');
 $eventHtml = $forms->event();
 preg_match_all('/<(?:input(?![^>]*type="hidden")|textarea)\b[^>]+name="([^"]+)"/', $eventHtml, $controls);
-$expect($controls[1] === ['name', 'email', 'flyer', 'description'], 'The event form exposes exactly four fields.');
+$expect($controls[1] === ['name', 'email', 'whatsapp_number', 'flyer', 'description'], 'The event form exposes the optional WhatsApp number.');
 $expect(str_contains($eventHtml, 'name="flyer" accept="image/jpeg,image/png,image/webp" required')
-    && str_contains($eventHtml, 'RSVP or ticket link, and price'), 'The flyer is required and the description explains what to include.');
+    && str_contains($eventHtml, 'up to 10 MB') && str_contains($eventHtml, 'RSVP or ticket link, and price'),
+    'The required flyer has the new limit and the description explains what to include.');
+$expect(!preg_match('/name="whatsapp_number"[^>]*\brequired\b/', $eventHtml)
+    && str_contains($eventHtml, SubmissionConfig::whatsAppContact()), 'The phone is optional and the site link uses the configured WhatsApp number.');
 $expect(str_contains($forms->claim(), 'name="instagram"') && !str_contains($forms->claim(), 'name="role"'), 'The claim form asks for Instagram without a role field.');
 $priorFiles = $_FILES;
 try {
@@ -108,11 +111,17 @@ try {
     $input = new SubmissionInput(new EventDates());
     $event = $input->validate('event', [
         'name' => 'JPN fixture', 'email' => $email, 'title' => 'Ignore posted title',
-        'description' => 'Fixture details',
+        'description' => 'Fixture details', 'whatsapp_number' => '+1 (202) 555-0147',
     ]);
     $expect($event['fields'] === ['description' => 'Fixture details'], 'Posted event details cannot override extraction.');
     $blank = $input->validate('event', ['name' => 'JPN fixture', 'email' => $email]);
-    $expect($blank['fields']['description'] === '', 'The description is optional.');
+    $expect($blank['fields']['description'] === '' && $blank['whatsapp_number'] === '', 'The description and WhatsApp number are optional.');
+    try {
+        $input->validate('event', ['name' => 'JPN fixture', 'email' => $email, 'whatsapp_number' => 'https://example.test']);
+        throw new LogicException('Expected a non-phone WhatsApp value to be rejected.');
+    } catch (InvalidArgumentException) {
+        $expect(true, 'A URL cannot be saved as a WhatsApp number.');
+    }
     $partial = $input->withExtraction($event, ['start_date' => '2030-11-15', 'end_date' => 'last Monday', 'link' => 'javascript:alert(1)']);
     $expect($partial['date_precision']['start'] === 'date' && $partial['fields']['end_date'] === ''
         && $partial['fields']['external_url'] === '', 'The mapping preserves date precision and ignores invalid dates and URLs.');
@@ -123,6 +132,9 @@ try {
     $expect(array_keys($httpRequests[0]) === ['operation', 'request_id', 'description'], 'The extraction request excludes the caller identity.');
     $expect($workflow->submit('event', $tag . '-event', $event) === $first, 'Exact submission retry keeps one record.');
     $expect(count($capture) === 1 && count($hashes) === 2, 'One formatted review notice has two independent links.');
+    $expect($saved['payload']['whatsapp_number'] === '12025550147'
+        && str_contains($capture[0]['message'], 'href="https://wa.me/12025550147"'),
+        'The submission and review email keep a clickable WhatsApp contact.');
     $duplicate = new SubmissionFlags($store);
     $expect($duplicate->for('event', $saved['payload']) !== [], 'Same pending event is flagged for review.');
 

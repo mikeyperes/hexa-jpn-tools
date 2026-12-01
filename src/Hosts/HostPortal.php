@@ -1,22 +1,20 @@
 <?php
-/** Presents the branded sign-in and the three screens available to a host. */
+/** Presents the three screens available to a host and redirects the retired sign-in URL. */
 
 declare(strict_types=1);
 
 namespace Hexa\JpnTools\Hosts;
 
 use Hexa\JpnTools\PluginMetadata;
-use Hexa\JpnTools\Shortcodes\ShortcodeCatalog;
 use Hexa\JpnTools\Submissions\SubmissionConfig;
 use Hexa\JpnTools\Submissions\SubmissionForms;
-use Hexa\PluginCore\LoginScreens\LoginCard;
 use Hexa\PluginCore\WpAdminAjax\AjaxRequest;
 use WP_Post;
 use WP_Query;
 
 final class HostPortal
 {
-    public const SIGN_IN = 'jpn_host_sign_in';
+    private const LEGACY_SIGN_IN = 'host-sign-in';
 
     /** Keep host access and profile storage separate from the page presentation. */
     public function __construct(private HostProfile $profile = new HostProfile())
@@ -32,15 +30,12 @@ final class HostPortal
 
         (new HostPortalAccess())->register();
         $this->profile->register();
-        ShortcodeCatalog::add(self::SIGN_IN, [$this, 'signIn'], 'Host sign in', 'Displays the branded WordPress sign-in for JPN hosts.');
         add_action('admin_menu', [$this, 'menus'], 20);
         add_action('admin_enqueue_scripts', [$this, 'adminStyle']);
-        add_filter(PluginMetadata::PREFIX . '_host_login_url', static fn (): string => SubmissionConfig::page('host_sign_in'));
         add_filter(PluginMetadata::PREFIX . '_submission_origin', [$this, 'hostSubmission'], 10, 2);
         add_filter(PluginMetadata::PREFIX . '_submission_auto_review', [$this, 'autoReview'], 10, 3);
         add_filter(PluginMetadata::PREFIX . '_submission_return_url', [$this, 'submissionReturn'], 10, 2);
-        add_action('template_redirect', [$this, 'privateSignIn']);
-        add_action('wp_login_failed', [$this, 'returnFailedSignIn']);
+        add_action('template_redirect', [$this, 'redirectLegacySignIn'], 0);
     }
 
     /** Register only the custom host menu items in host sessions. */
@@ -69,67 +64,13 @@ final class HostPortal
         }
     }
 
-    /** Show WordPress's own sign-in form in Hexa WP Core's dark sign-in card, with wrong-password and signed-out notices inside it. */
-    public function signIn(array|string $attributes = []): string
+    /** Forward old host sign-in bookmarks even after the WordPress page is removed. */
+    public function redirectLegacySignIn(): void
     {
-        $styled = (((array) $attributes)['style'] ?? '') !== 'none';
-        if (HostPortalAccess::isHost()) {
-            if ($styled) {
-                $this->style();
-            }
-            return '<p><a class="jpn-host-signin-button" href="' . esc_url(HostPortalAccess::url()) . '">'
-                . esc_html__('Open My Profile', PluginMetadata::SLUG) . '</a></p>';
-        }
-        $request = new AjaxRequest();
-        $notices = [];
-        if ('failed' === $request->key('login', '', 'get')) {
-            $notices[] = ['error', __('The email or password you entered is incorrect. Please try again.', PluginMetadata::SLUG)];
-        }
-        if ('true' === $request->key('loggedout', '', 'get')) {
-            $notices[] = ['success', __('You are now signed out.', PluginMetadata::SLUG)];
-        }
-
-        // The page layout rule travels with the card, like the card's own styles, so nothing loads in every page head.
-        $layout = $styled ? '<style id="hexa-jpn-host-signin-css">' . (string) file_get_contents(HEXA_JPN_TOOLS_PLUGIN_DIR . 'assets/host-signin.css') . '</style>' : '';
-
-        return $layout . LoginCard::html([
-            'title' => __('Host sign-in', PluginMetadata::SLUG),
-            /* translators: %s: site name. */
-            'subtitle' => sprintf(__('Manage your %s profile and events', PluginMetadata::SLUG), get_bloginfo('name')),
-            'notices' => $notices,
-            'form' => wp_login_form([
-                'echo' => false,
-                'form_id' => 'jpn-host-signin',
-                'redirect' => HostPortalAccess::url(),
-                'label_username' => __('Email or username', PluginMetadata::SLUG),
-                'label_password' => __('Password', PluginMetadata::SLUG),
-                'label_log_in' => __('Sign in', PluginMetadata::SLUG),
-            ]),
-            'footer' => '<a href="' . esc_url(wp_lostpassword_url()) . '">' . esc_html__('Forgot your password?', PluginMetadata::SLUG) . '</a>',
-            'styled' => $styled,
-        ]);
-    }
-
-    /** Send a failed sign-in from the host page back to that page, so its error shows in the host card instead of on the admin login. */
-    public function returnFailedSignIn(): void
-    {
-        $page = SubmissionConfig::page('host_sign_in');
-        $from = (string) wp_get_referer();
-        // Only posts that came from the host page: the admin login and other forms keep WordPress's own error screen.
-        if ($page === '' || $from === '' || untrailingslashit((string) strtok($from, '?')) !== untrailingslashit($page)) {
-            return;
-        }
-        wp_safe_redirect(add_query_arg('login', 'failed', $page));
-        exit;
-    }
-
-    /** Ensure public cache entries cannot include a signed-in view of the host sign-in page. */
-    public function privateSignIn(): void
-    {
-        $page = \Hexa\JpnTools\Pages\PageTypes::definitions()['host_sign_in'];
-        if (is_page($page['slug'])) {
-            nocache_headers();
-            do_action('litespeed_control_set_nocache', 'JPN host authentication');
+        global $wp;
+        if (trim((string) ($wp->request ?? ''), '/') === self::LEGACY_SIGN_IN) {
+            wp_safe_redirect(SubmissionConfig::login(), 301, 'Hexa JPN Tools');
+            exit;
         }
     }
 
@@ -231,7 +172,7 @@ final class HostPortal
         echo '<tr><td>' . $title . '</td><td>' . esc_html((string) ($status->label ?? $event->post_status)) . '</td></tr>';
     }
 
-    /** Enqueue styles for the sign-in page and the host-only admin screens. */
+    /** Enqueue styles for the host-only admin screens. */
     private function style(): void
     {
         wp_enqueue_style('hexa-jpn-host-portal', HEXA_JPN_TOOLS_PLUGIN_URL . 'assets/host-portal.css', [], PluginMetadata::VERSION);

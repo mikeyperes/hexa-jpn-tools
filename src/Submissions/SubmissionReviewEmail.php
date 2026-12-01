@@ -59,10 +59,13 @@ final class SubmissionReviewEmail
             'email' => 'Email',
             default => (string) $payload['source'],
         };
+        $whatsApp = (string) ($payload['whatsapp_number'] ?? '');
+        $whatsAppUrl = SubmissionWhatsApp::url($whatsApp);
         $sender = [
             'Name' => esc_html($payload['name']),
             'Email' => esc_html($payload['email']),
             'Phone' => esc_html($payload['phone'] ?? ''),
+            'WhatsApp number' => SubmissionWhatsApp::link($whatsApp),
             'Source' => esc_html($source),
             'Submitted' => esc_html($submitted),
         ];
@@ -86,6 +89,8 @@ final class SubmissionReviewEmail
             'host_events_total' => (string) ($profile['stats']['total'] ?? ''),
             'host_events_upcoming' => (string) ($profile['stats']['upcoming'] ?? ''),
             'sender_phone' => $payload['phone'] ?? '',
+            'sender_whatsapp_number' => $whatsAppUrl === '' ? '' : SubmissionWhatsApp::label($whatsApp),
+            'sender_whatsapp_url' => $whatsAppUrl,
             'submission_source' => $source,
             'submitted_time' => $submitted,
             'claim_instagram' => $instagram,
@@ -183,6 +188,8 @@ final class SubmissionReviewEmail
             'host_events_total' => '24',
             'host_events_upcoming' => '2',
             'sender_phone' => '555-0100',
+            'sender_whatsapp_number' => '+1 202 555 0147',
+            'sender_whatsapp_url' => 'https://wa.me/12025550147',
             'submission_source' => 'Website form',
             'submitted_time' => 'Dec 1, 2030 6:00 PM EST',
             'claim_instagram' => 'example',
@@ -219,7 +226,7 @@ final class SubmissionReviewEmail
                 'Extraction' => 'Extracted from flyer or description', 'Event name' => 'Community dinner', 'Date' => 'Dec 12, 2030',
                 'Starts' => 'Dec 12, 2030, 6:00 PM', 'Ends' => 'Not found', 'Venue' => 'Example Community Center', 'Address' => '100 Example Avenue',
                 'RSVP or ticket link' => self::link('https://example.test/rsvp/'), 'Price' => '$20', 'Description / additional information' => 'A community dinner with music.',
-                'Name' => 'Sam Example', 'Email' => 'sender@example.test', 'Source' => 'Website form',
+                'Name' => 'Sam Example', 'Email' => 'sender@example.test', 'WhatsApp number' => SubmissionWhatsApp::link('12025550147'), 'Source' => 'Website form',
             ])),
             'review_flyer' => self::image($image, 'Sample flyer image', 320),
             'duplicate_events' => self::duplicates([['title' => 'Community dinner', 'url' => 'https://example.test/events/community-dinner/']]),

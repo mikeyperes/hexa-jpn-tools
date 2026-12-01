@@ -15,7 +15,11 @@ signed link. A link opens a cookie-free confirmation page. Only confirming
 its button records a decision.
 
 An approved event enters the selected city's Code pending queue with a
-stable WordPress submission ID. An optional JPG, PNG or WebP flyer up to 3 MB is saved with the submission and attached to the Code pending record. An approved existing-host claim attaches
+stable WordPress submission ID. Website submissions require a JPG, PNG or
+WebP flyer up to 10 MB. The original is saved with the submission and
+attached to the Code pending record. The optional WhatsApp number is linked
+in Submissions and in the review email. The form links to the site’s direct
+WhatsApp chat when it is configured. An approved existing-host claim attaches
 the claimant fields to that account and sends a WordPress set-password
 link with a 48-hour lifetime. An approved unknown organization becomes a
 staff-only draft without creating a WordPress login. Denials can include a
@@ -59,9 +63,10 @@ Reply-To and shows whether automated replies are enabled.
 
 ## Host portal
 
-A site that enables the host portal can place `[jpn_host_sign_in]` on its
-assigned sign-in page. WordPress authenticates the account and the portal
-presents My Profile, My Events, and Submit an Event. The dedicated host role
+Hosts and administrators use the site's configured WordPress sign-in
+(`/hexa-admin/` in Miami). Hosts land on My Profile and can access
+My Events and Submit an Event. The former host sign-in URL permanently
+redirects to the configured WordPress sign-in. The dedicated host role
 gets basic read access and the three custom tools. Profile saves target the
 current user, and My Events is scoped to that user's event authorship.
 

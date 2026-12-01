@@ -6,6 +6,7 @@ use Hexa\JpnTools\Hosts\HostPortal;
 use Hexa\JpnTools\Hosts\HostPortalAccess;
 use Hexa\JpnTools\Hosts\HostProfile;
 use Hexa\JpnTools\Rest\HostController;
+use Hexa\JpnTools\Submissions\SubmissionConfig;
 use Hexa\JpnTools\Submissions\SubmissionFlyer;
 
 if (!defined('WP_CLI') || !WP_CLI) {
@@ -22,11 +23,15 @@ $expect = static function (bool $ok, string $description) use (&$assertions): vo
     WP_CLI::log('PASS ' . $description);
 };
 
-$host = get_user_by('login', 'jpn-sub-1-acceptance-host');
-if (!$host) {
-    WP_CLI::error('The acceptance host is unavailable.');
+$fixture = 'jpn-host-test-' . wp_generate_password(10, false);
+$hostId = wp_insert_user([
+    'user_login' => $fixture, 'user_email' => $fixture . '@example.test',
+    'user_pass' => wp_generate_password(32), 'role' => HostRole::ROLE,
+]);
+if (is_wp_error($hostId)) {
+    WP_CLI::error('The acceptance host could not be created.');
 }
-$hostId = $host->ID;
+$host = get_userdata($hostId);
 $previous = get_current_user_id();
 $_SERVER['HTTP_HOST'] ??= (string) wp_parse_url(home_url(), PHP_URL_HOST);
 $posts = [];
@@ -34,7 +39,9 @@ $file = wp_tempnam('jpn-test-flyer.png');
 try {
     file_put_contents($file, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jY1sAAAAASUVORK5CYII=', true));
     $expect(SubmissionFlyer::inspect($file) === 'image/png', 'Image MIME is read from PNG bytes.');
-    $expect((new SubmissionFlyer())->upload() === 0, 'An omitted flyer is accepted.');
+    file_put_contents($file, str_repeat("\0", SubmissionFlyer::MAX_BYTES - filesize($file)), FILE_APPEND);
+    clearstatcache(true, $file);
+    $expect(SubmissionFlyer::inspect($file) === 'image/png', 'The 10 MB flyer boundary is accepted.');
     file_put_contents($file, '<svg xmlns="http://www.w3.org/2000/svg"/>');
     try {
         SubmissionFlyer::inspect($file);
@@ -53,7 +60,8 @@ try {
     $access = new HostPortalAccess();
     $portal = new HostPortal();
     $expect(!HostPortalAccess::isHost(get_user_by('id', 1)), 'Staff does not use host-only permissions.');
-    $expect(str_contains($portal->signIn(['style' => 'none']), 'jpn-host-signin'), 'Signed-out sign-in uses the native WordPress form.');
+    $expect(SubmissionConfig::login() === wp_login_url() && !shortcode_exists('jpn_host_sign_in'),
+        'The portal uses the site login and the retired shortcode is gone.');
 
     wp_set_current_user($hostId);
     $expect(HostPortalAccess::isHost(), 'The existing host role uses the portal.');
@@ -89,8 +97,8 @@ try {
     foreach (array_filter($posts) as $post) {
         wp_delete_post($post, true);
     }
-    delete_user_meta($hostId, 'jpn_auto_approve');
-    HostController::storeInstagram($hostId, '');
+    require_once ABSPATH . 'wp-admin/includes/user.php';
+    wp_delete_user($hostId);
     unlink($file);
 }
 

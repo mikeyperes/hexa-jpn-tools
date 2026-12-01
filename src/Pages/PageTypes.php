@@ -26,7 +26,6 @@ final class PageTypes
             'services' => ['title' => 'Services', 'slug' => 'services', 'content_source' => 'Elementor service listing'],
             'search' => ['title' => 'Search', 'slug' => 'search', 'content_source' => 'Hexa Core JPN site search'],
             'submit_event' => ['title' => 'Submit an Event', 'slug' => 'submit-event', 'optional' => true, 'content_source' => 'JPN event submission form'],
-            'host_sign_in' => ['title' => 'Host Sign In', 'slug' => 'host-sign-in', 'optional' => true, 'content_source' => 'JPN host sign-in form'],
         ];
         return array_map(static fn (array $page): array => $page + $defaults + [
             'enabled_by_default' => empty($page['optional']),

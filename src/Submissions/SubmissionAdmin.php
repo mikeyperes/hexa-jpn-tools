@@ -123,6 +123,10 @@ final class SubmissionAdmin
             $body .= '<p>' . esc_html__('Instagram profile', PluginMetadata::SLUG) . ' · <a href="'
                 . esc_url($url) . '">' . esc_html('@' . $payload['instagram']) . '</a></p>';
         }
+        $whatsApp = SubmissionWhatsApp::link((string) ($payload['whatsapp_number'] ?? ''));
+        if ($whatsApp !== '') {
+            $body .= '<p>' . esc_html__('WhatsApp number', PluginMetadata::SLUG) . ' · ' . $whatsApp . '</p>';
+        }
         if (!empty($payload['flyer_id'])) {
             $flyerId = (int) $payload['flyer_id'];
             $image = wp_get_attachment_image($flyerId, 'medium');
