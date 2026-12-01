@@ -31,7 +31,8 @@ final class SubmissionsModule
         $claims = new ClaimApproval($store);
         $flags = new SubmissionFlags($store);
         $emails = new SubmissionEmails($resets);
-        $workflow = new SubmissionWorkflow($store, $emails, $flags, $claims, new CodeDelivery());
+        $input = new SubmissionInput(new EventDates());
+        $workflow = new SubmissionWorkflow($store, $emails, $flags, $claims, new CodeDelivery(), $input);
         self::$workflow = $workflow;
         $admin = new SubmissionAdmin($store, $workflow, $emails, $flags);
 
@@ -43,7 +44,6 @@ final class SubmissionsModule
         $emails->register();
         $workflow->register();
         $admin->register();
-        $input = new SubmissionInput(new EventDates());
         (new SubmissionForms($input, new SubmissionProtection($base), $workflow))->register();
         (new InboundEmail($input, $store, $workflow))->register();
 

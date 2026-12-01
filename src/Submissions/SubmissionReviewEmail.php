@@ -67,6 +67,8 @@ final class SubmissionReviewEmail
             'Submitted' => esc_html($submitted),
         ];
 
+        $instagram = (string) ($payload['instagram'] ?? '');
+        $instagramUrl = self::instagramUrl($instagram);
         $flyerId = (int) ($payload['flyer_id'] ?? 0);
         $photo = $profile === [] ? '' : self::hostPhoto((int) $profile['id']);
         if ($payload['source'] === 'email') {
@@ -86,7 +88,8 @@ final class SubmissionReviewEmail
             'sender_phone' => $payload['phone'] ?? '',
             'submission_source' => $source,
             'submitted_time' => $submitted,
-            'claim_role' => $payload['role'] ?? '',
+            'claim_instagram' => $instagram,
+            'claim_instagram_url' => $instagramUrl,
             'claim_message' => $payload['message'] ?? '',
             'claim_email_domain' => $claim ? SubmissionFlags::claimDomainStatus($payload) : '',
             'event_start' => $eventStart,
@@ -95,6 +98,8 @@ final class SubmissionReviewEmail
             'event_address' => $fields['location_address'] ?? '',
             'event_rsvp_url' => $fields['external_url'] ?? '',
             'event_description' => $fields['description'] ?? '',
+            'event_price' => $fields['price'] ?? '',
+            'event_extraction' => self::extractionStatus($payload),
             'flyer_url' => $flyerId > 0 ? (string) wp_get_attachment_url($flyerId) : '',
             'claim_subject_prefix' => $host ? 'Profile claim' : 'New organization claim',
             'review_host_name' => $hostName,
@@ -103,22 +108,65 @@ final class SubmissionReviewEmail
             'recent_events' => $claim && $host ? $this->recentEvents($host->ID) : '',
             'claimant_details' => $claim ? self::section('Claimant', self::rows($sender + [
                 'Email domain' => esc_html(SubmissionFlags::claimDomainStatus($payload)),
-                'Role' => esc_html($payload['role'] ?? ''),
+                'Instagram profile' => self::link($instagramUrl, '@' . $instagram),
                 'Organization website supplied' => self::link($payload['website'] ?? ''),
                 'Message' => nl2br(esc_html($payload['message'] ?? '')),
             ])) : '',
-            'event_details' => $claim ? '' : self::section('Event details', self::rows([
-                'Host or organization supplied' => esc_html($typed),
-                'Starts' => esc_html($eventStart),
-                'Ends' => esc_html($eventEnd),
-                'Venue' => esc_html($fields['location_name'] ?? ''),
-                'Address' => esc_html($fields['location_address'] ?? ''),
-                'RSVP or event website' => self::link($fields['external_url'] ?? ''),
-                'Description' => nl2br(esc_html($fields['description'] ?? '')),
-            ] + $sender)),
+            'event_details' => $claim ? '' : self::section('Event details', self::rows(
+                $this->eventDetails($payload, true) + $sender,
+            )),
             'review_flyer' => self::flyer($flyerId),
             'duplicate_events' => self::duplicates($payload['similar_events'] ?? []),
         ];
+    }
+
+    /** Format the same event facts for the web dashboard and email. */
+    public function eventDetails(array $payload, bool $html = false): array
+    {
+        $fields = $payload['fields'] ?? [];
+        $precision = $payload['date_precision'] ?? [];
+        $start = (string) ($fields['start_date'] ?? '');
+        $end = (string) ($fields['end_date'] ?? '');
+        $status = self::extractionStatus($payload);
+        $facts = [
+            'Event name' => $fields['title'] ?? '',
+            'Date' => $this->date($start, 'date'),
+            'Starts' => $status !== '' && ($precision['start'] ?? '') === 'date' ? '' : $this->date($start, $precision['start'] ?? ''),
+            'Ends' => $this->date($end, $precision['end'] ?? ''),
+            'Venue' => $fields['location_name'] ?? '',
+            'Address' => $fields['location_address'] ?? '',
+            'Host or organizer' => $fields['host_name'] ?? '',
+            'RSVP or ticket link' => $fields['external_url'] ?? '',
+            'Price' => $fields['price'] ?? '',
+        ];
+        if ($status !== '') {
+            $facts = ['Extraction' => $status] + array_map(static fn (string $value): string => $value === '' ? 'Not found' : $value, $facts);
+        }
+        $details = $facts + ['Description / additional information' => $fields['description'] ?? ''];
+        if (!$html) {
+            return $details;
+        }
+        $escaped = array_map(static fn (string $value): string => nl2br(esc_html($value)), $details);
+        if (!empty($fields['external_url'])) {
+            $escaped['RSVP or ticket link'] = self::link($fields['external_url']);
+        }
+        return $escaped;
+    }
+
+    /** Label the persisted extraction outcome without guessing about older submissions. */
+    private static function extractionStatus(array $payload): string
+    {
+        return match ($payload['extraction_status'] ?? '') {
+            'complete' => 'Extracted from flyer or description',
+            'failed' => 'Extraction failed',
+            default => '',
+        };
+    }
+
+    /** Link an approved or proposed Instagram handle without treating it as an arbitrary URL. */
+    public static function instagramUrl(string $handle): string
+    {
+        return $handle === '' ? '' : 'https://www.instagram.com/' . rawurlencode($handle) . '/';
     }
 
     /** Give both Preview and Send me a test complete examples with inert action links. */
@@ -137,7 +185,8 @@ final class SubmissionReviewEmail
             'sender_phone' => '555-0100',
             'submission_source' => 'Website form',
             'submitted_time' => 'Dec 1, 2030 6:00 PM EST',
-            'claim_role' => 'Events coordinator',
+            'claim_instagram' => 'example',
+            'claim_instagram_url' => 'https://www.instagram.com/example/',
             'claim_message' => 'I manage the center’s events.',
             'claim_email_domain' => 'Matches the host website.',
             'event_start' => 'Dec 12, 2030, 6:00 PM',
@@ -146,6 +195,8 @@ final class SubmissionReviewEmail
             'event_address' => '100 Example Avenue',
             'event_rsvp_url' => 'https://example.test/rsvp/',
             'event_description' => 'A community dinner with music.',
+            'event_price' => '$20',
+            'event_extraction' => 'Extracted from flyer or description',
             'flyer_url' => $image,
             'claim_subject_prefix' => 'Profile claim',
             'review_host_name' => 'Example Community Center',
@@ -161,12 +212,13 @@ final class SubmissionReviewEmail
             'recent_events' => self::section('Recent events', '<p>Dec 12, 2030 · ' . self::link('https://example.test/events/community-dinner/', 'Community dinner') . '</p>'),
             'claimant_details' => self::section('Claimant', self::rows([
                 'Name' => 'Sam Example', 'Email' => 'sender@example.test', 'Email domain' => 'Matches the host website.',
-                'Phone' => '555-0100', 'Role' => 'Events coordinator', 'Message' => 'I manage the center’s events.',
+                'Phone' => '555-0100', 'Instagram profile' => self::link('https://www.instagram.com/example/', '@example'), 'Message' => 'I manage the center’s events.',
                 'Source' => 'Website form', 'Submitted' => 'Dec 1, 2030 6:00 PM EST',
             ])),
             'event_details' => self::section('Event details', self::rows([
-                'Starts' => 'Dec 12, 2030, 6:00 PM', 'Venue' => 'Example Community Center', 'Address' => '100 Example Avenue',
-                'RSVP or event website' => self::link('https://example.test/rsvp/'), 'Description' => 'A community dinner with music.',
+                'Extraction' => 'Extracted from flyer or description', 'Event name' => 'Community dinner', 'Date' => 'Dec 12, 2030',
+                'Starts' => 'Dec 12, 2030, 6:00 PM', 'Ends' => 'Not found', 'Venue' => 'Example Community Center', 'Address' => '100 Example Avenue',
+                'RSVP or ticket link' => self::link('https://example.test/rsvp/'), 'Price' => '$20', 'Description / additional information' => 'A community dinner with music.',
                 'Name' => 'Sam Example', 'Email' => 'sender@example.test', 'Source' => 'Website form',
             ])),
             'review_flyer' => self::image($image, 'Sample flyer image', 320),

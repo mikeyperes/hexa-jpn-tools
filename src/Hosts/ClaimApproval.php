@@ -7,6 +7,7 @@ namespace Hexa\JpnTools\Hosts;
 
 use Hexa\JpnTools\Admin\HostRole;
 use Hexa\JpnTools\PluginMetadata;
+use Hexa\JpnTools\Rest\HostController;
 use Hexa\PluginCore\FrontendForms\ModeratedSubmissions;
 use RuntimeException;
 use WP_User;
@@ -90,7 +91,11 @@ final class ClaimApproval
             throw new RuntimeException('WordPress could not attach the claimant email.');
         }
 
-        foreach (['name', 'phone', 'role'] as $field) {
+        $instagram = $payload['instagram'] ?? '';
+        if ($instagram !== '' && !HostController::storeInstagram($id, $instagram)) {
+            throw new RuntimeException('WordPress could not save the claimed Instagram profile.');
+        }
+        foreach (['name', 'phone'] as $field) {
             update_user_meta($id, 'jpn_claimant_' . $field, $payload[$field]);
         }
         update_user_meta($id, self::OWNER, $row['id']);
@@ -117,7 +122,10 @@ final class ClaimApproval
             'post_title' => $payload['organization'],
             'post_name' => $slug,
             'post_content' => $payload['website'],
-            'meta_input' => [self::OWNER => $row['id']],
+            'meta_input' => [
+                self::OWNER => $row['id'],
+                'instagram_handle' => $payload['instagram'] ?? '',
+            ],
         ], true);
         if (is_wp_error($draft) || (int) $draft <= 0) {
             throw new RuntimeException('WordPress could not create the pending host draft.');

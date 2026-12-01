@@ -81,24 +81,17 @@ final class SubmissionEmails
     public function summary(array $row): string
     {
         $payload = $row['payload'];
-        $fields = $payload['fields'] ?? [];
         $summary = [
             'Name' => $payload['name'],
             'Email' => $payload['email'],
-            'Phone' => $payload['phone'],
+            'Phone' => $payload['phone'] ?? '',
             'Source' => $payload['source'],
-            'Organization' => $payload['organization'] ?? ($fields['host_name'] ?? ''),
-            'Role' => $payload['role'] ?? '',
+            'Flags' => implode(' ', $payload['flags'] ?? []),
+        ];
+        $summary += $row['type'] === 'event' ? $this->review->eventDetails($payload) : [
+            'Organization' => $payload['organization'] ?? '',
             'Message' => $payload['message'] ?? '',
             'Website' => $payload['website'] ?? '',
-            'Event' => $fields['title'] ?? '',
-            'Starts' => $fields['start_date'] ?? '',
-            'Ends' => $fields['end_date'] ?? '',
-            'Venue' => $fields['location_name'] ?? '',
-            'Address' => $fields['location_address'] ?? '',
-            'RSVP' => $fields['external_url'] ?? '',
-            'Description' => $fields['description'] ?? '',
-            'Flags' => implode(' ', $payload['flags'] ?? []),
         ];
         $lines = [];
         foreach ($summary as $label => $value) {
@@ -121,7 +114,7 @@ final class SubmissionEmails
             'sender_name' => $payload['name'],
             'sender_email' => $payload['email'],
             'submission_type' => $row['type'] === 'claim' ? 'profile claim' : 'event submission',
-            'title' => $fields['title'] ?? $payload['organization'] ?? '',
+            'title' => ($fields['title'] ?? '') ?: ($payload['organization'] ?? 'Submitted event'),
             'summary' => $this->summary($row),
             'dashboard_link' => add_query_arg('submission', $row['id'], PluginMetadata::adminUrl('submissions')),
             'login_link' => SubmissionConfig::login(),

@@ -7,6 +7,7 @@ namespace Hexa\JpnTools\Submissions;
 
 use Hexa\JpnTools\Admin\HostRole;
 use Hexa\JpnTools\PluginMetadata;
+use Hexa\JpnTools\Rest\HostController;
 use Hexa\JpnTools\Shortcodes\ShortcodeCatalog;
 use Hexa\PluginCore\WpAdminAjax\AjaxRequest;
 use InvalidArgumentException;
@@ -111,9 +112,7 @@ final class SubmissionForms
                 if (is_string($token) && $this->protection->allows($token, $payload['email'], $_SERVER)) {
                     if ($type === 'event') {
                         $flyer = (new SubmissionFlyer())->upload();
-                        if ($flyer > 0) {
-                            $payload['flyer_id'] = $flyer;
-                        }
+                        $payload['flyer_id'] = $flyer;
                     }
                     $this->workflow->submit($type, 'form:' . hash('sha256', $token), $payload);
                     $result = 'received';
@@ -166,7 +165,9 @@ final class SubmissionForms
         $message = match ((new AjaxRequest())->key('jpn_form', '', 'get')) {
             'received' => __('Thank you. We received your submission.', PluginMetadata::SLUG),
             'protection' => __('The security check could not be completed. Wait a few minutes and try again.', PluginMetadata::SLUG),
-            'invalid' => __('Check the required fields, dates, and any flyer image, then try again.', PluginMetadata::SLUG),
+            'invalid' => $type === 'event'
+                ? __('Enter your name and a valid email, then upload a JPG, PNG, or WebP flyer up to 3 MB.', PluginMetadata::SLUG)
+                : __('Check the required fields and enter a valid Instagram profile or @handle.', PluginMetadata::SLUG),
             'failed' => __('We could not verify the submission. Reload the page and try again.', PluginMetadata::SLUG),
             default => '',
         };
@@ -190,7 +191,6 @@ final class SubmissionForms
             . wp_nonce_field(self::ACTION . '_' . $type, 'jpn_form_nonce', false, false)
             . $this->field('name', __('Your name', PluginMetadata::SLUG), 'text', true, 200)
             . $this->field('email', __('Your email', PluginMetadata::SLUG), 'email', true, 254)
-            . $this->field('phone', __('Phone', PluginMetadata::SLUG), 'tel', $type === 'claim', 60)
             . ($type === 'event' ? $this->eventFields() : $this->claimFields())
             . $widget . '<button class="jpn-submission-button" type="submit">'
             . esc_html($type === 'event' ? __('Submit event', PluginMetadata::SLUG) : __('Send claim', PluginMetadata::SLUG))
@@ -198,20 +198,15 @@ final class SubmissionForms
         return $html;
     }
 
-    /** Keep the article and email fields explicit on the event form. */
+    /** Ask for the flyer and give the sender one place to supply any missing facts. */
     private function eventFields(): string
     {
-        return $this->field('title', __('Event title', PluginMetadata::SLUG), 'text', true, 200)
-            . $this->field('host_name', __('Host or organization', PluginMetadata::SLUG), 'text', false, 200)
-            . '<p class="jpn-submission-note">' . esc_html(sprintf(__('Use local event times (%s).', PluginMetadata::SLUG), wp_timezone_string())) . '</p>'
-            . $this->field('start_date', __('Start date and time', PluginMetadata::SLUG), 'datetime-local', true, 40)
-            . $this->field('end_date', __('End date and time', PluginMetadata::SLUG), 'datetime-local', false, 40)
-            . $this->field('location_name', __('Venue', PluginMetadata::SLUG), 'text', false, 200)
-            . $this->field('location_address', __('Venue address', PluginMetadata::SLUG), 'text', false, 300)
-            . $this->field('external_url', __('RSVP or event website', PluginMetadata::SLUG), 'url', false, 2048)
-            . '<label>' . esc_html__('Flyer image (optional, up to 3 MB)', PluginMetadata::SLUG)
-            . '<input type="file" name="flyer" accept="image/jpeg,image/png,image/webp"></label>'
-            . '<label>' . esc_html__('Description', PluginMetadata::SLUG) . '<textarea name="description" maxlength="8000" rows="5"></textarea></label>';
+        return '<label>' . esc_html__('Event flyer (image, up to 3 MB)', PluginMetadata::SLUG)
+            . '<input type="file" name="flyer" accept="image/jpeg,image/png,image/webp" required></label>'
+            . '<div><label for="jpn-event-description">' . esc_html__('Description / additional information', PluginMetadata::SLUG) . '</label>'
+            . '<p id="jpn-event-description-help" class="jpn-submission-note">'
+            . esc_html__('Your flyer should show the event name, date, start and end times, venue name and address, host or organizer, RSVP or ticket link, and price. Write anything the flyer leaves out or that can’t be worked out from it below.', PluginMetadata::SLUG)
+            . '</p><textarea id="jpn-event-description" name="description" aria-describedby="jpn-event-description-help" maxlength="8000" rows="5"></textarea></div>';
     }
 
     /** Preselect only an existing host and provide a manual organization field for new requests. */
@@ -220,9 +215,11 @@ final class SubmissionForms
         $id = (new AjaxRequest())->int('claim_host', 0, 'get');
         $host = $id > 0 ? get_userdata($id) : null;
         $host = $host && in_array(HostRole::ROLE, $host->roles, true) ? $host : null;
-        return '<input type="hidden" name="host_id" value="' . esc_attr((string) ($host->ID ?? 0)) . '">'
+        $instagram = $host ? (string) (HostController::summary($host)['instagram_handle'] ?? '') : '';
+        return $this->field('phone', __('Phone', PluginMetadata::SLUG), 'tel', true, 60)
+            . '<input type="hidden" name="host_id" value="' . esc_attr((string) ($host->ID ?? 0)) . '">'
             . $this->field('organization', __('Organization', PluginMetadata::SLUG), 'text', true, 200, $host->display_name ?? '')
-            . $this->field('role', __('Your role at the organization', PluginMetadata::SLUG), 'text', true, 120)
+            . $this->field('instagram', __('Instagram profile (@handle or URL)', PluginMetadata::SLUG), 'text', true, 2048, $instagram !== '' ? '@' . $instagram : '')
             . $this->field('website', __('Organization website', PluginMetadata::SLUG), 'url', false, 2048)
             . '<label>' . esc_html__('Message (optional)', PluginMetadata::SLUG) . '<textarea name="message" maxlength="4000" rows="4"></textarea></label>';
     }

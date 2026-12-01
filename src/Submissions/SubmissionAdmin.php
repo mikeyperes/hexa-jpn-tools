@@ -112,12 +112,17 @@ final class SubmissionAdmin
     private function renderRow(array $row): void
     {
         $payload = $row['payload'];
-        $title = $payload['fields']['title'] ?? $payload['organization'] ?? '';
+        $title = ($payload['fields']['title'] ?? '') ?: ($payload['organization'] ?? __('Submitted event', PluginMetadata::SLUG));
         $payload['flags'] = $this->flags->for($row['type'], $payload, $row['id']);
         $row['payload'] = $payload;
         $body = '<p id="submission-' . $row['id'] . '">'
             . esc_html(ucfirst($row['type']) . ' #' . $row['id'] . ' · ' . $row['created_at'] . ' UTC') . '</p>'
             . '<p>' . nl2br(esc_html($this->emails->summary($row))) . '</p>';
+        if ($row['type'] === 'claim' && !empty($payload['instagram'])) {
+            $url = SubmissionReviewEmail::instagramUrl($payload['instagram']);
+            $body .= '<p>' . esc_html__('Instagram profile', PluginMetadata::SLUG) . ' · <a href="'
+                . esc_url($url) . '">' . esc_html('@' . $payload['instagram']) . '</a></p>';
+        }
         if (!empty($payload['flyer_id'])) {
             $flyerId = (int) $payload['flyer_id'];
             $image = wp_get_attachment_image($flyerId, 'medium');

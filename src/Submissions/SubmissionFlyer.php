@@ -1,5 +1,5 @@
 <?php
-/** Stores optional event images and builds the signed Code attachment payload. */
+/** Stores event images and builds the signed Code attachment payload. */
 
 declare(strict_types=1);
 
@@ -21,9 +21,6 @@ final class SubmissionFlyer
     public function upload(): int
     {
         $file = $_FILES['flyer'] ?? null;
-        if ($file === null || ($file['error'] ?? null) === UPLOAD_ERR_NO_FILE) {
-            return 0;
-        }
         if (!is_array($file) || ($file['error'] ?? null) !== UPLOAD_ERR_OK
             || !is_string($file['tmp_name'] ?? null) || !is_uploaded_file($file['tmp_name'])) {
             throw new InvalidArgumentException('Upload one valid image.');

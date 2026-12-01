@@ -25,6 +25,7 @@ final class SubmissionWorkflow
         private SubmissionFlags $flags,
         private ClaimApproval $claims,
         private CodeDelivery $code,
+        private SubmissionInput $input,
     ) {
         $this->page = new SignedActionPage(
             self::ACTION,
@@ -41,10 +42,20 @@ final class SubmissionWorkflow
         add_action(self::RETRY, [$this, 'sendNotice'], 10, 3);
     }
 
-    /** Save the validated form before attempting any notification or automatic approval. */
+    /** Extract event facts once and save the submission before notification or automatic approval. */
     public function submit(string $type, string $requestId, array $payload): int
     {
-        $result = $this->store->add($type, $requestId, $payload);
+        if ($type === 'event' && isset($payload['extraction_status'])) {
+            $result = $this->store->locked('extract:' . $requestId, function () use ($type, $requestId, &$payload): array {
+                $facts = $this->code->extract($requestId, $payload);
+                if ($facts !== null) {
+                    $payload = $this->input->withExtraction($payload, $facts);
+                }
+                return $this->store->add($type, $requestId, $payload);
+            });
+        } else {
+            $result = $this->store->add($type, $requestId, $payload);
+        }
         if ($result['created']) {
             $this->sendNotice($result['id'], false);
             if (true === apply_filters(PluginMetadata::PREFIX . '_submission_auto_review', false, $type, $payload)) {

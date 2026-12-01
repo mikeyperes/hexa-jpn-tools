@@ -62,6 +62,23 @@ add_filter('pre_wp_mail', static function ($unused, array $mail) use (&$mails, &
     return true;
 }, PHP_INT_MAX, 2);
 
+/** Isolate the signed route without sending a model request from the fixture. */
+add_filter('pre_http_request', static function ($response, array $args, string $url) {
+    if ($url !== get_option(SubmissionConfig::CODE_URL)) {
+        return $response;
+    }
+    $request = json_decode($args['body'], true);
+    if (($request['operation'] ?? '') !== 'extract' || isset($request['email']) || isset($request['phone'])) {
+        throw new RuntimeException('Email extraction contained unexpected data.');
+    }
+    return [
+        'response' => ['code' => 200],
+        'body' => isset($request['flyer'])
+            ? '{"success":true,"fields":{"title":"JPN inbound event fixture","start_date":"2030-12-15","location_name":"Example"}}'
+            : '{"success":false}',
+    ];
+}, 10, 3);
+
 try {
     $data = [
         'delivery' => bin2hex(random_bytes(32)),
@@ -88,6 +105,7 @@ try {
     $images[] = $image = $row['payload']['flyer_id'];
     $expect($row['status'] === 'pending' && $row['payload']['source'] === 'email' && $row['payload']['reply'] === true, 'Authenticated mail enters the shared queue and enables sender replies.');
     $expect($image > 0 && (new SubmissionFlyer())->forCode($image) === $data['flyer'], 'The image is verified and remains available to Code.');
+    $expect($row['payload']['extraction_status'] === 'complete' && $row['payload']['fields']['location_name'] === 'Example', 'Email uses the shared extraction mapping.');
     $expect($inbound->receive($req)->get_data()['submission_id'] === $id && count($mails) === 1, 'Replayed delivery returns the same receipt and sends one review.');
     $expect(in_array('Reply-To: ' . $sender, $mails[0]['headers'], true) && str_contains($mails[0]['message'], 'SPF, DKIM and DMARC passed'), 'Inbound review uses sender Reply-To and shows authentication status.');
     $expect($workflow->decide($id, 'deny') && (array) $mails[1]['to'] === [$sender], 'A verified sender gets the decision from the shared template.');
@@ -98,7 +116,7 @@ try {
     $data['flyer'] = null;
     $records[] = $unverified = $inbound->receive($make($data, SubmissionConfig::domain()))->get_data()['submission_id'];
     $payload = $store->find($unverified)['payload'];
-    $expect($payload['reply'] === false && $payload['fields']['start_date'] === '', 'Unverified email and incomplete event details still enter moderation.');
+    $expect($payload['reply'] === false && $payload['extraction_status'] === 'failed' && $payload['fields']['description'] === $data['fields']['description'], 'Unverified email and failed extraction still enter moderation with the original description.');
     $expect($workflow->decide($unverified, 'deny') && count($mails) === 3, 'An unverified sender receives no automated decision email.');
     $expect(in_array('Reply-To: ' . $sender, $mails[2]['headers'], true), 'Unverified messages still have the requested reviewer Reply-To.');
 

@@ -5,6 +5,7 @@ use Hexa\JpnTools\Admin\HostRole;
 use Hexa\JpnTools\Events\EventDates;
 use Hexa\JpnTools\Submissions\SubmissionConfig;
 use Hexa\JpnTools\Submissions\SubmissionFlags;
+use Hexa\JpnTools\Submissions\SubmissionFlyer;
 use Hexa\JpnTools\Submissions\SubmissionForms;
 use Hexa\JpnTools\Submissions\SubmissionInput;
 use Hexa\JpnTools\Submissions\SubmissionProtection;
@@ -29,7 +30,22 @@ $base = new SubmissionStore();
 $store = $base->moderated(SubmissionConfig::COLLECTION);
 $forms = new SubmissionForms(new SubmissionInput(new EventDates()), new SubmissionProtection($base), $workflow);
 $expect(str_contains($forms->event(), 'cf-turnstile') && str_contains($forms->event(), '/jpn-submission-request/'), 'Event shortcode renders a real Turnstile challenge.');
-$expect(str_contains($forms->claim(), 'data-jpn-submission="claim"'), 'Claim shortcode renders the local form.');
+$eventHtml = $forms->event();
+preg_match_all('/<(?:input(?![^>]*type="hidden")|textarea)\b[^>]+name="([^"]+)"/', $eventHtml, $controls);
+$expect($controls[1] === ['name', 'email', 'flyer', 'description'], 'The event form exposes exactly four fields.');
+$expect(str_contains($eventHtml, 'name="flyer" accept="image/jpeg,image/png,image/webp" required')
+    && str_contains($eventHtml, 'RSVP or ticket link, and price'), 'The flyer is required and the description explains what to include.');
+$expect(str_contains($forms->claim(), 'name="instagram"') && !str_contains($forms->claim(), 'name="role"'), 'The claim form asks for Instagram without a role field.');
+$priorFiles = $_FILES;
+try {
+    unset($_FILES['flyer']);
+    (new SubmissionFlyer())->upload();
+    throw new LogicException('Expected a missing browser upload to be rejected.');
+} catch (InvalidArgumentException) {
+    $expect(true, 'A missing flyer is rejected by the server.');
+} finally {
+    $_FILES = $priorFiles;
+}
 $expect(isset($GLOBALS['wp_filter']['admin_post_nopriv_' . SubmissionForms::ACTION]), 'Signed-out submission uses the installed WordPress handler.');
 $expect(isset($GLOBALS['wp_filter']['admin_post_nopriv_' . SubmissionWorkflow::ACTION]), 'Signed-out review uses the Core confirmation route.');
 $expect(!(new SubmissionProtection($base))->allows('', '', []), 'Missing Turnstile and address fail closed.');
@@ -61,7 +77,17 @@ add_filter('pre_http_request', static function ($result, array $args, string $ur
     if ($url !== get_option(SubmissionConfig::CODE_URL)) {
         return $result;
     }
-    $httpRequests[] = json_decode($args['body'], true);
+    $request = json_decode($args['body'], true);
+    $httpRequests[] = $request;
+    if (($request['operation'] ?? '') === 'extract') {
+        return [
+            'response' => ['code' => 200],
+            'body' => wp_json_encode(['success' => true, 'fields' => [
+                'title' => 'Fixture event', 'start_date' => '2030-11-15 18:00:00', 'location_name' => 'Fixture venue',
+                'link' => 'https://example.test/rsvp', 'price' => '$20',
+            ]]),
+        ];
+    }
     return [
         'response' => ['code' => $upstreamHealthy ? 201 : 503],
         'body' => $upstreamHealthy ? '{"success":true,"submission_id":19,"status":"pending"}' : '{"success":false}',
@@ -71,16 +97,24 @@ add_filter('pre_http_request', static function ($result, array $args, string $ur
 try {
     $input = new SubmissionInput(new EventDates());
     $event = $input->validate('event', [
-        'name' => 'JPN fixture', 'email' => $email, 'title' => $tag, 'start_date' => '2030-11-15T18:00',
-        'location_name' => 'Fixture venue',
+        'name' => 'JPN fixture', 'email' => $email, 'title' => 'Ignore posted title',
+        'description' => 'Fixture details',
     ]);
-    $expect($event['fields']['start_date'] === '2030-11-15 18:00:00', 'Site wall time is preserved in Code event data.');
+    $expect($event['fields'] === ['description' => 'Fixture details'], 'Posted event details cannot override extraction.');
+    $blank = $input->validate('event', ['name' => 'JPN fixture', 'email' => $email]);
+    $expect($blank['fields']['description'] === '', 'The description is optional.');
+    $partial = $input->withExtraction($event, ['start_date' => '2030-11-15', 'end_date' => 'last Monday', 'link' => 'javascript:alert(1)']);
+    $expect($partial['date_precision']['start'] === 'date' && $partial['fields']['end_date'] === ''
+        && $partial['fields']['external_url'] === '', 'The mapping preserves date precision and ignores invalid dates and URLs.');
     $records[] = $first = $workflow->submit('event', $tag . '-event', $event);
-    $expect($store->find($first)['status'] === 'pending', 'Saved event starts pending.');
+    $saved = $store->find($first);
+    $expect($saved['status'] === 'pending' && $saved['payload']['fields']['start_date'] === '2030-11-15 18:00:00', 'The event saves Code’s extracted local date and starts pending.');
+    $expect($saved['payload']['fields']['price'] === '$20' && $saved['payload']['fields']['description'] === 'Fixture details', 'Price and original details are both retained.');
+    $expect(array_keys($httpRequests[0]) === ['operation', 'request_id', 'description'], 'The extraction request excludes the caller identity.');
     $expect($workflow->submit('event', $tag . '-event', $event) === $first, 'Exact submission retry keeps one record.');
     $expect(count($capture) === 1 && count($hashes) === 2, 'One formatted review notice has two independent links.');
     $duplicate = new SubmissionFlags($store);
-    $expect($duplicate->for('event', $event) !== [], 'Same pending event is flagged for review.');
+    $expect($duplicate->for('event', $saved['payload']) !== [], 'Same pending event is flagged for review.');
 
     try {
         $workflow->decide($first, 'approve');
@@ -90,7 +124,9 @@ try {
     }
     $upstreamHealthy = true;
     $expect($workflow->decide($first, 'approve') && $store->find($first)['result']['code_id'] === 19, 'Retry stores the Code receipt.');
-    $expect($workflow->decide($first, 'approve') && count($httpRequests) === 2 && $httpRequests[0] === $httpRequests[1], 'Retry reuses one dispatch identity.');
+    $approvals = array_values(array_filter($httpRequests, static fn (array $request): bool => isset($request['submission_id'])));
+    $expect($workflow->decide($first, 'approve') && count($approvals) === 2 && $approvals[0] === $approvals[1]
+        && $approvals[0]['fields']['additional_information'] === 'Price: $20', 'Approval retries reuse one dispatch identity and carry the price to Code.');
     $expect(!$workflow->decide($first, 'deny') && $store->find($first)['status'] === 'approved', 'An opposite decision cannot overwrite approval.');
     $expect(count($capture) === 2, 'Event approval mail is sent once.');
 
@@ -103,12 +139,20 @@ try {
     update_user_meta($host, 'website', 'https://example.test/');
     $claim = $input->validate('claim', [
         'name' => 'JPN fixture', 'email' => $email, 'phone' => '555-0100', 'organization' => 'Fixture', 'host_id' => (string) $host,
-        'role' => 'Organizer',
+        'instagram' => 'https://www.instagram.com/Fixture_Organizer/?igsh=example',
     ]);
     $expect($duplicate->for('claim', $claim) !== [], 'Claim flags a matching organization domain.');
+    $expect($claim['instagram'] === 'fixture_organizer' && !isset($claim['role']), 'Instagram URLs normalize to a bare handle.');
+    try {
+        $input->validate('claim', array_replace($claim, ['instagram' => 'https://www.instagram.com/p/not-a-profile/']));
+        throw new LogicException('Expected an Instagram post link to be rejected.');
+    } catch (InvalidArgumentException) {
+        $expect(true, 'Instagram post URLs are rejected for claims.');
+    }
     $records[] = $third = $workflow->submit('claim', $tag . '-claim', $claim);
     $expect($workflow->decide($third, 'approve'), 'Existing host claim can be approved.');
-    $expect(get_userdata($host)->user_email === $email && get_user_meta($host, 'jpn_claimant_role', true) === 'Organizer', 'Claim attaches only to the existing host account.');
+    $expect(get_userdata($host)->user_email === $email && get_user_meta($host, 'instagram_handle', true) === 'fixture_organizer', 'Claim attaches Instagram to the existing host account.');
+    $expect(!get_user_meta($host, 'jpn_claimant_role', true), 'Claim approval no longer writes a role.');
     $mail = end($capture)['message'];
     $expect(str_contains($mail, $tag) && str_contains($mail, 'Set your password') && str_contains($mail, '48 hours'), 'Approved claim email contains the username and reset instructions.');
     preg_match('/href="([^"]+)"[^>]*>Set your password/', $mail, $link);
@@ -126,7 +170,7 @@ try {
     $records[] = $fourth = $workflow->submit('claim', $tag . '-draft', $unknown);
     $expect($workflow->decide($fourth, 'approve'), 'Unknown organization claim is approved as a draft.');
     $draft = (int) $store->find($fourth)['result']['draft_id'];
-    $expect($draft > 0 && get_post_status($draft) === 'draft', 'Unknown organization creates a private draft.');
+    $expect($draft > 0 && get_post_status($draft) === 'draft' && get_post_meta($draft, 'instagram_handle', true) === 'fixture_organizer', 'Unknown organization creates a private draft with its Instagram handle.');
     $expect((int) email_exists($email) === (int) $host, 'Draft approval creates no new WordPress user.');
     $expect(count($capture) === 8, 'Each fixture review and decision produced exactly one message.');
 } finally {
