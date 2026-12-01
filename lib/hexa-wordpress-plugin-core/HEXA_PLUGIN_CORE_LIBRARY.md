@@ -1808,3 +1808,5 @@ Use the shared AjaxGuard methods for WordPress nonce and capability checks when 
 ## Email templates and signed confirmation links
 
 Host plugins register editable templates and scoped sample shortcodes in `EmailTemplates`. The `SignedActions` module provides record-bound, seven-day links with a confirmation page and atomic single-use enforcement. See [the setup and testing contract](docs/email-templates-and-signed-actions.md).
+
+`SubmissionStore::moderated($collection)` adds a scoped repeatable submission store, idempotent inserts, review statuses, and delivery receipts. See [repeatable, moderated submissions](docs/frontend-forms.md#repeatable-moderated-submissions).

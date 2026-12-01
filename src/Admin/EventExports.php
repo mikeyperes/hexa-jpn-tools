@@ -6,7 +6,7 @@ namespace Hexa\JpnTools\Admin;
 
 use Hexa\JpnTools\Events\EventQueries;
 use Hexa\JpnTools\PluginMetadata;
-use Hexa\PluginCore\WpAdminAjax\AjaxGuard;
+use Hexa\PluginCore\WpAdminAjax\AjaxActionRegistry;
 use Hexa\PluginCore\WpAdminAjax\AjaxRequest;
 use Hexa\PluginCore\WpAdminComponents\CoreUi;
 use RuntimeException;
@@ -22,12 +22,19 @@ final class EventExports
     {
     }
 
+    /**
+     * Summary: register the authenticated ZIP endpoint through the Core AJAX registry.
+     * Issue: hand-registered hooks bypassed the existing registry and kept unused legacy endpoints.
+     * Solution: use Core capability and nonce enforcement. The stream ends after writing the ZIP.
+     * Test: tests/wp-phase2.php.
+     */
     public function register(): void
     {
-        add_action('wp_ajax_' . self::ACTION, [$this, 'stream']);
-        add_action('wp_ajax_export_todays_events', fn () => $this->legacyResponse('today'));
-        add_action('wp_ajax_export_tomorrows_events', fn () => $this->legacyResponse('tomorrow'));
-        add_action('wp_ajax_export_weeks_events', fn () => $this->legacyResponse('week'));
+        AjaxActionRegistry::create([
+            'capability' => PluginMetadata::CAPABILITY,
+            'nonce_action' => self::NONCE_ACTION,
+            'permission_message' => __('You do not have permission to export events.', PluginMetadata::SLUG),
+        ])->register([self::ACTION => [$this, 'stream']]);
     }
 
     /** Render export links only on the Notifications tab. */
@@ -44,7 +51,6 @@ final class EventExports
 
     public function stream(): void
     {
-        $this->authorize();
         $period = (new AjaxRequest())->key('period', '', 'get');
         if (!in_array($period, ['today', 'tomorrow', 'week'], true)) {
             wp_die(esc_html__('Invalid export period.', 'hexa-jpn-tools'), '', ['response' => 400]);
@@ -68,13 +74,7 @@ final class EventExports
         exit;
     }
 
-    public function legacyResponse(string $period): void
-    {
-        $this->authorize();
-        wp_send_json_success(['zip_url' => $this->url($period)]);
-    }
-
-    /** Generate the same nonce-bound download URL for both admin entry points. */
+    /** Generate the nonce-bound download URL for the requested event period. */
     private function url(string $period): string
     {
         return add_query_arg([
@@ -82,17 +82,6 @@ final class EventExports
             'period' => $period,
             'nonce' => wp_create_nonce(self::NONCE_ACTION),
         ], admin_url('admin-ajax.php'));
-    }
-
-    /** Use the Core guard while keeping the historical WordPress nonce fields. */
-    private function authorize(): void
-    {
-        AjaxGuard::require_access(
-            PluginMetadata::CAPABILITY,
-            self::NONCE_ACTION,
-            'nonce',
-            [__('You do not have permission to export events.', PluginMetadata::SLUG), 403],
-        );
     }
 
     private function createZip(array $events): string

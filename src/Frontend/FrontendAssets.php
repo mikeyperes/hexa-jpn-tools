@@ -35,14 +35,18 @@ final class FrontendAssets
         $attributes = (array) $attributes;
         $profile = $attributes['id'] ?? '';
         $directory = $tag === 'hexa_search' && in_array($profile, [HostDirectory::PROFILE, HostDirectory::CLAIM_PROFILE], true);
+        $showsEvents = $tag === 'hexa_search' && $profile === HostDirectory::PROFILE;
         $calendar = $tag === 'hexa_calendar' && $profile === EventCalendar::PROFILE;
         $map = $tag === 'hexa_map' && $profile === HostMap::PROFILE;
         $styled = in_array($tag, self::STYLED, true) || $directory || $calendar || $map;
         if ($styled && ($attributes['style'] ?? '') !== 'none') {
             self::enqueueStyle();
         }
-        // Cached and dynamically loaded cards can include recent markers even when the first render has none.
-        if ($directory || $calendar || $tag === EventFilters::SHORTCODE || $tag === 'jpn_event_recent' || $tag === 'jpn_event_badges') {
+        // Summary: load badge assets on rendered markers and listings that fetch them dynamically.
+        // Issue: the claim directory loaded the assets even though its cards omit events.
+        // Solution: omit the claim directory and match dynamic event and calendar views explicitly.
+        // Test: tests/wp-phase2.php.
+        if ($showsEvents || $calendar || $tag === EventFilters::SHORTCODE || str_contains($output, 'data-jpn-new-until=')) {
             RecentlyAdded::enqueue();
         }
         return $output;

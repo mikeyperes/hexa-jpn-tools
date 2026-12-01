@@ -149,4 +149,11 @@ $url = $page->url( '130', 'approve' );
 parse_str( parse_url( $url, PHP_URL_QUERY ), $items );
 check( 'test_review' === $items['action'] && '130' === $links->verify( $items['token'] )['record'], 'Generated WordPress URL identifies the route and record' );
 
+$failurePage = new SignedActionPage( 'test_review', [ 'approve' => 'Approve' ], static fn(): bool => false, $links, 'https://example.test/wp-admin/admin.php?page=review' );
+$failedToken = $links->issue( '131', 'approve' );
+$failure = $failurePage->response( 'POST', $failedToken );
+check( 409 === $failure['status'] && str_contains( $failure['html'], 'link has been used' ), 'Failed action explains consumption' );
+check( str_contains( $failure['html'], 'admin.php?page=review' ), 'Failed action points to the dashboard' );
+check( 410 === $failurePage->response( 'POST', $failedToken )['status'], 'Failed callback cannot run again with the same link' );
+
 echo 'PASS signed actions: ' . $GLOBALS['assertions'] . " assertions\n";

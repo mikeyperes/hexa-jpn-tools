@@ -1,3 +1,8 @@
+## 3.68.1 - 2026-12-01
+
+- Add repeatable, status-tracked form submissions and moderation receipts.
+- Explain consumed links when a signed action fails and link to its review dashboard.
+
 ## 3.68.0 - 2026-12-01
 
 - Add editable email templates with AJAX sample previews and test sends.

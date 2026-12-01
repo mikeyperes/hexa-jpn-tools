@@ -65,6 +65,14 @@
 - **Use:** `[jpn_whatsapp_feed]` for the feed and `[jpn_latest_video]` for the current campaign export. The feed uses the site's WordPress name.
 - **Code:** `src/Frontend/WhatsAppFeed.php`, `src/Content/LatestVideo.php`.
 
+### Event submissions and profile claims
+
+- **Does:** Saves protected forms locally, displays pending, approved and denied submissions, and sends editable review and decision emails.
+- **Switch:** The site's `hexa_jpn_tools_submissions_enabled` setting. Ships off.
+- **Use:** `[jpn_submit_event]` and `[jpn_claim_profile_form]`. Administrators use JPN Tools → Submissions and Emails. Host profiles link to the selected claim form.
+- **Style:** See [submissions](docs/submissions.md). Both shortcodes accept `style="none"` and keep the form markup.
+- **Code:** `src/Submissions/`, `src/Hosts/ClaimApproval.php`, `src/Hosts/ClaimPassword.php`.
+
 ### Code integration
 
 - **Does:** Exposes the authenticated `hexa-jpn/v1` REST contract for Code.

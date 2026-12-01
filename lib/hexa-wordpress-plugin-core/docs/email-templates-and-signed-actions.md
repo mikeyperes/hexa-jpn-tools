@@ -38,7 +38,7 @@ once, expires after seven days, and works without login or cookies. Responses
 disable caching, indexing, referrals and embedding. Keep decisions idempotent
 at the host record level, since two separately issued links can address one
 record. If the callback fails after claim, check the record before issuing a
-fresh link or resolving the decision in the administrator dashboard.
+fresh link or resolving the decision in the administrator dashboard. Pass the host's dashboard as the optional `retry_url` to show a retry link on the failure page.
 
 Run `php tests/email-templates.php` and `php tests/signed-actions.php`.
 For a live integration, test both WordPress route hooks, SMTP delivery and

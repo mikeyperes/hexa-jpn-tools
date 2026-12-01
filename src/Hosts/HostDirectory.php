@@ -459,7 +459,7 @@ final class HostDirectory
             . ($feature ? '' : $facts)
             . '<div class="jpn-host__actions">'
             . ($claim
-                ? '<button type="button" class="jpn-host__cta jpn-host__claim" data-jpn-claim="' . esc_attr($name) . '" data-jpn-claim-url="' . esc_url($url) . '">' . esc_html__('Claim this profile', 'hexa-jpn-tools') . '</button>'
+                ? '<button type="button" class="jpn-host__cta jpn-host__claim" data-jpn-claim="' . esc_attr($name) . '" data-jpn-host-id="' . $id . '" data-jpn-claim-url="' . esc_url($url) . '">' . esc_html__('Claim this profile', 'hexa-jpn-tools') . '</button>'
                 : $contact . '<a class="jpn-host__cta" href="' . esc_url($url) . '">' . esc_html__('View host', 'hexa-jpn-tools') . '</a>')
             . '</div>'
             . '</div>'

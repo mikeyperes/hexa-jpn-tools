@@ -10,12 +10,18 @@
         if (!button) {
             return;
         }
-        var field = document.querySelector('[name="' + FIELD + '"]');
+        var nativeForm = document.querySelector('form[data-jpn-submission="claim"]');
+        var field = nativeForm ? nativeForm.elements.organization : document.querySelector('[name="' + FIELD + '"]');
         if (!field) {
             return;
         }
 
-        field.value = button.getAttribute('data-jpn-claim') + ' (' + button.getAttribute('data-jpn-claim-url') + ')';
+        if (nativeForm) {
+            nativeForm.elements.host_id.value = button.getAttribute('data-jpn-host-id') || '0';
+            field.value = button.getAttribute('data-jpn-claim');
+        } else {
+            field.value = button.getAttribute('data-jpn-claim') + ' (' + button.getAttribute('data-jpn-claim-url') + ')';
+        }
         field.dispatchEvent(new Event('input', { bubbles: true }));
 
         document.querySelectorAll('[data-jpn-claim].is-selected').forEach(function (other) {
@@ -36,7 +42,7 @@
 
         var form = field.closest('form');
         (form || field).scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
-        var next = form ? form.querySelector('[name="form_fields[name]"]') : null;
+        var next = nativeForm ? nativeForm.elements.name : (form ? form.querySelector('[name="form_fields[name]"]') : null);
         if (next) {
             next.focus({ preventScroll: true });
         }

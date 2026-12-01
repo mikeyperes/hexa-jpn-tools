@@ -18,6 +18,12 @@
 
 ## Features
 
+### Moderated form submissions
+
+- **Does:** Saves repeatable submissions with an idempotency key, pending/approved/denied states, decision receipts, and separate mail delivery tracking.
+- **Use:** Open a collection with SubmissionStore::moderated(). The host owns validation, presentation, and moderation effects. See [frontend forms](docs/frontend-forms.md).
+- **Code:** src/FrontendForms/ModeratedSubmissions.php.
+
 ### Editable email templates
 - **Does:** Saves From, To, Reply-to, Subject, Body, and Signature. The editor previews sample data and sends a test to an editor-controlled destination.
 - **Use:** Register an EmailTemplate with EmailTemplates, then mount EmailTemplateEditor in the host admin tab. See [email templates and signed actions](docs/email-templates-and-signed-actions.md).

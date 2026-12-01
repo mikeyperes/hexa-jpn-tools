@@ -1,0 +1,58 @@
+.jpn-submission {
+    max-width: 44rem;
+    margin-inline: auto;
+}
+
+.jpn-submission form {
+    display: grid;
+    gap: 1rem;
+}
+
+.jpn-submission label {
+    display: grid;
+    gap: .35rem;
+    font-weight: 600;
+}
+
+.jpn-submission input:not([type="hidden"]),
+.jpn-submission textarea {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .55rem .75rem;
+    border: 1px solid currentColor;
+    border-radius: .375rem;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+}
+
+.jpn-submission .jpn-submission-note {
+    margin: 0;
+}
+
+.jpn-submission-button {
+    display: inline-block;
+    justify-self: start;
+    padding: .7rem 1.2rem;
+    border: 1px solid transparent;
+    border-radius: .375rem;
+    background: var(--e-global-color-accent, #245b45);
+    color: #fff;
+    text-decoration: none;
+    font-weight: 700;
+}
+
+.jpn-submission-button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}
+
+.jpn-submission-status {
+    padding: .75rem 1rem;
+    border-inline-start: .25rem solid currentColor;
+}
+
+.jpn-profile-claim {
+    width: min(100% - 2rem, 70rem);
+    margin: 1.5rem auto;
+}

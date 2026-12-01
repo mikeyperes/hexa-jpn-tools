@@ -18,7 +18,8 @@ final class SignedActionPage {
         private string $route,
         private array $labels,
         private Closure $perform,
-        ?SignedActionLinks $links = null
+        ?SignedActionLinks $links = null,
+        private string $retry_url = ''
     ) {
         if ( ! preg_match( '/\A[a-z][a-z0-9_]{0,79}\z/D', $route ) || [] === $labels ) {
             throw new InvalidArgumentException( 'A valid route and action labels are required.' );
@@ -97,9 +98,17 @@ final class SignedActionPage {
         } catch ( Throwable ) {
             $done = false;
         }
-        return $done
-            ? $this->page( 200, __( 'Your action was recorded.', 'hexa-plugin-core' ) )
-            : $this->page( 409, __( 'The action could not be recorded. Please check its status with the site administrator.', 'hexa-plugin-core' ) );
+        // Summary: explain an already-consumed link after a failed domain action.
+        // Issue: the failure page did not tell a reviewer that retrying the same link cannot work.
+        // Solution: preserve the single-use boundary and direct reviewers to their dashboard for a retry.
+        // Test: tests/signed-actions.php.
+        if ( $done ) {
+            return $this->page( 200, __( 'Your action was recorded.', 'hexa-plugin-core' ) );
+        }
+        $retry = '' === $this->retry_url ? '' : '<p><a href="' . esc_url( $this->retry_url ) . '">'
+            . esc_html( __( 'Open the review dashboard to retry.', 'hexa-plugin-core' ) ) . '</a></p>';
+
+        return $this->page( 409, __( 'This link has been used. The action did not complete.', 'hexa-plugin-core' ), $retry );
     }
 
     /** Keep redirects, assets, and theme behavior out of the standalone confirmation document. */
