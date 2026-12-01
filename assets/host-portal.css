@@ -1,16 +1,13 @@
-.jpn-host-signin,
 .jpn-host-profile {
     max-width: 40rem;
 }
 
-.jpn-host-signin label,
 .jpn-host-profile label {
     display: grid;
     gap: .4rem;
     font-weight: 600;
 }
 
-.jpn-host-signin input:not([type="checkbox"]),
 .jpn-host-profile input:not([type="file"]),
 .jpn-host-profile textarea,
 .jpn-host-profile select {
@@ -19,17 +16,12 @@
     min-height: 2.75rem;
 }
 
-.jpn-host-signin input[type="submit"] {
-    width: auto;
-}
-
 .jpn-host-profile {
     display: grid;
     gap: 1rem;
 }
 
-.jpn-host-avatar,
-.jpn-host-signin-logo {
+.jpn-host-avatar {
     width: 6rem;
     height: 6rem;
     object-fit: contain;

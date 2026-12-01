@@ -88,6 +88,7 @@
 - **Does:** Gives a signed-in host My Profile, My Events, and Submit an Event. The host can update their logo, public details, and social accounts. Instagram is the first field because it supplies the event scan.
 - **Switch:** The site's `hexa_jpn_tools_host_portal_enabled` setting. Ships off.
 - **Use:** `[jpn_host_sign_in]` on the public sign-in page. The existing staff-controlled `jpn_auto_approve` flag skips local review for a signed-in host.
+- **Sign-in page:** WordPress's own sign-in form in Hexa WP Core's dark sign-in card (`LoginCard`): the brand logo, "Host sign-in" with one muted line, styled fields and Remember me, a full-width accent button and a centered "Forgot your password?". A wrong password returns to the page with a red notice in the card (`?login=failed`); `?loggedout=true` shows a green one. Logo and colors come from the site's saved Core login theme, which HWS Base Tools' Dark branded login edits. `style="none"` prints the same HTML without plugin CSS.
 - **Code:** `src/Hosts/HostPortal.php`, `src/Hosts/HostPortalAccess.php`, `src/Hosts/HostProfile.php`.
 
 ### Code integration

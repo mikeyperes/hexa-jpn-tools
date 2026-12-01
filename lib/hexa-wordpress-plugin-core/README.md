@@ -13,12 +13,18 @@
 - Image zoom viewer: `docs/image-zoom.md`
 - Item links and lightbox: `docs/item-link.md`
 - Relative time: `docs/relative-time.md`
+- Dark sign-in card and login screen: `docs/login-screens.md`
 - Admin cards, buttons, pills, collapsibles: `docs/ui.md`
 - Task runner dashboard: `docs/task-runner.md`
 
 ## Features
 
 Email templates support editable HTML sections, sample previews with rendered headers, and plain-text MIME alternatives.
+
+### Dark sign-in screens
+- **Does:** one dark, layered sign-in look (centered card, accent glow, styled fields, tinted errors) for WordPress's own login screen and any plugin's sign-in page, branded by one saved logo, accent and background.
+- **Use:** `LoginCard::html( [ 'title', 'subtitle', 'notices', 'form', 'footer' ] )` on a page; `( new WpLoginScreen( LoginTheme::saved() ) )->register()` for wp-login.php; `LoginTheme::save()` stores the brand.
+- **Code:** `src/LoginScreens/` (docs: `docs/login-screens.md`)
 
 ### Moderated form submissions
 

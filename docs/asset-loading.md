@@ -14,7 +14,8 @@ WordPress admin receive no JPN front-end assets.
 | hexa-jpn-photo-downloads | The photo downloads toolbar. |
 | hexa-jpn-whatsapp-feed | The WhatsApp-style feed shortcode. |
 | hexa-jpn-submissions and hexa-jpn-turnstile | Only enabled submission forms and the host profile claim link. The provider script is limited to actual forms. |
-| hexa-jpn-host-portal | Host sign-in shortcode and the three host-only admin pages. |
+| hexa-jpn-host-portal | The host sign-in shortcode for a signed-in host, and the three host-only admin pages. |
+| hexa-login-card-css and hexa-jpn-host-signin-css (inline) | Printed beside the signed-out host sign-in card only (Core's dark card styles and the page rule that lets its content column span the container); `style="none"` omits both. |
 | hexa-jpn-admin | The event and profile editing screens that display its controls. Notification ZIP links render as links and need no admin script. |
 
 Before the refactor the shared stylesheet and badge assets loaded site-wide.

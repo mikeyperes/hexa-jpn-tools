@@ -1,3 +1,11 @@
+## 3.69.1 - 2026-12-01
+
+- Keep the sign-in card's title, spacing and links intact inside page-content templates that restyle headings, paragraphs and links.
+
+## 3.69.0 - 2026-12-01
+
+- Add the dark sign-in card and WordPress login screen theme (`LoginScreens`), branded by one saved logo, accent and background.
+
 ## 3.68.3 - 2026-12-01
 
 - Support registered HTML sections in editable email templates and show formatted images and Reply-To in Preview.

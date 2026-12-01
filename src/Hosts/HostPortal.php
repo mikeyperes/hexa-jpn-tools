@@ -9,6 +9,7 @@ use Hexa\JpnTools\PluginMetadata;
 use Hexa\JpnTools\Shortcodes\ShortcodeCatalog;
 use Hexa\JpnTools\Submissions\SubmissionConfig;
 use Hexa\JpnTools\Submissions\SubmissionForms;
+use Hexa\PluginCore\LoginScreens\LoginCard;
 use Hexa\PluginCore\WpAdminAjax\AjaxRequest;
 use WP_Post;
 use WP_Query;
@@ -39,6 +40,7 @@ final class HostPortal
         add_filter(PluginMetadata::PREFIX . '_submission_auto_review', [$this, 'autoReview'], 10, 3);
         add_filter(PluginMetadata::PREFIX . '_submission_return_url', [$this, 'submissionReturn'], 10, 2);
         add_action('template_redirect', [$this, 'privateSignIn']);
+        add_action('wp_login_failed', [$this, 'returnFailedSignIn']);
     }
 
     /** Register only the custom host menu items in host sessions. */
@@ -67,28 +69,58 @@ final class HostPortal
         }
     }
 
-    /** Use WordPress authentication and the site logo on the standalone host login page. */
+    /** Show WordPress's own sign-in form in Hexa WP Core's dark sign-in card, with wrong-password and signed-out notices inside it. */
     public function signIn(array|string $attributes = []): string
     {
-        if ((((array) $attributes)['style'] ?? '') !== 'none') {
-            $this->style();
-        }
+        $styled = (((array) $attributes)['style'] ?? '') !== 'none';
         if (HostPortalAccess::isHost()) {
+            if ($styled) {
+                $this->style();
+            }
             return '<p><a class="jpn-host-signin-button" href="' . esc_url(HostPortalAccess::url()) . '">'
                 . esc_html__('Open My Profile', PluginMetadata::SLUG) . '</a></p>';
         }
-        $icon = get_site_icon_url(128);
-        $logo = $icon ? '<img class="jpn-host-signin-logo" src="' . esc_url($icon) . '" alt="' . esc_attr(get_bloginfo('name')) . '" width="96" height="96">' : '';
-        $form = wp_login_form([
-            'echo' => false,
-            'form_id' => 'jpn-host-signin',
-            'redirect' => HostPortalAccess::url(),
-            'label_username' => __('Email or username', PluginMetadata::SLUG),
-            'label_password' => __('Password', PluginMetadata::SLUG),
-            'label_log_in' => __('Sign in', PluginMetadata::SLUG),
+        $request = new AjaxRequest();
+        $notices = [];
+        if ('failed' === $request->key('login', '', 'get')) {
+            $notices[] = ['error', __('The email or password you entered is incorrect. Please try again.', PluginMetadata::SLUG)];
+        }
+        if ('true' === $request->key('loggedout', '', 'get')) {
+            $notices[] = ['success', __('You are now signed out.', PluginMetadata::SLUG)];
+        }
+
+        // The page layout rule travels with the card, like the card's own styles, so nothing loads in every page head.
+        $layout = $styled ? '<style id="hexa-jpn-host-signin-css">' . (string) file_get_contents(HEXA_JPN_TOOLS_PLUGIN_DIR . 'assets/host-signin.css') . '</style>' : '';
+
+        return $layout . LoginCard::html([
+            'title' => __('Host sign-in', PluginMetadata::SLUG),
+            /* translators: %s: site name. */
+            'subtitle' => sprintf(__('Manage your %s profile and events', PluginMetadata::SLUG), get_bloginfo('name')),
+            'notices' => $notices,
+            'form' => wp_login_form([
+                'echo' => false,
+                'form_id' => 'jpn-host-signin',
+                'redirect' => HostPortalAccess::url(),
+                'label_username' => __('Email or username', PluginMetadata::SLUG),
+                'label_password' => __('Password', PluginMetadata::SLUG),
+                'label_log_in' => __('Sign in', PluginMetadata::SLUG),
+            ]),
+            'footer' => '<a href="' . esc_url(wp_lostpassword_url()) . '">' . esc_html__('Forgot your password?', PluginMetadata::SLUG) . '</a>',
+            'styled' => $styled,
         ]);
-        return '<section class="jpn-host-signin">' . $logo . $form
-            . '<p><a href="' . esc_url(wp_lostpassword_url()) . '">' . esc_html__('Forgot your password?', PluginMetadata::SLUG) . '</a></p></section>';
+    }
+
+    /** Send a failed sign-in from the host page back to that page, so its error shows in the host card instead of on the admin login. */
+    public function returnFailedSignIn(): void
+    {
+        $page = SubmissionConfig::page('host_sign_in');
+        $from = (string) wp_get_referer();
+        // Only posts that came from the host page: the admin login and other forms keep WordPress's own error screen.
+        if ($page === '' || $from === '' || untrailingslashit((string) strtok($from, '?')) !== untrailingslashit($page)) {
+            return;
+        }
+        wp_safe_redirect(add_query_arg('login', 'failed', $page));
+        exit;
     }
 
     /** Ensure public cache entries cannot include a signed-in view of the host sign-in page. */

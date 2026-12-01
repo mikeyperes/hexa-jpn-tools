@@ -1,0 +1,6 @@
+/* Host sign-in page: the single-page template narrows page content to a 720px reading column; let the column holding the sign-in card span the container so the card centers on the page. */
+.elementor-widget-theme-post-content:has(.hx-login) {
+    width: 100% !important;
+    max-width: 100% !important;
+    align-self: stretch !important;
+}
