@@ -3,6 +3,16 @@
     margin-inline: auto;
 }
 
+/*
+ * Summary: keep the claim fields and messages readable on the claim card.
+ * Issue: Miami's dark Elementor card inherited a dark body text color.
+ * Solution: scope a high-contrast foreground to the claim form; other
+ * submission surfaces and the host list keep their existing colors.
+ */
+.jpn-submission--claim {
+    color: var(--jpn-claim-form-color, #dce8e1);
+}
+
 .jpn-submission form {
     display: grid;
     gap: 1rem;

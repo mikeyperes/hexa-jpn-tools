@@ -170,7 +170,7 @@ final class SubmissionForms
             'failed' => __('We could not verify the submission. Reload the page and try again.', PluginMetadata::SLUG),
             default => '',
         };
-        $html = '<section id="jpn-submission-form" class="jpn-submission">';
+        $html = '<section id="jpn-submission-form" class="jpn-submission jpn-submission--' . esc_attr($type) . '">';
         if ($message !== '') {
             $html .= '<p class="jpn-submission-status" role="status">' . esc_html($message) . '</p>';
         }
