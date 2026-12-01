@@ -5,7 +5,7 @@
 
 **Purpose:** Manages JPN events, host profiles, public listings, and Code integration for the current WordPress site.
 
-**Admin:** WP Admin → JPN Tools.
+**Admin:** WP Admin → Settings → JPN Tools.
 
 **Depends on:** WordPress and bundled Hexa WP Core. Existing Elementor designs use the plugin's shortcodes and queries.
 
@@ -19,7 +19,7 @@
 
 ### JPN Tools dashboard
 
-- **Does:** Shows Notifications, Latest Video, Shortcodes, Sitemaps, Update Center and Hexa Core in one settings page. Earlier dashboard links redirect to the corresponding tab.
+- **Does:** Opens Submissions, Emails, Notifications, Latest Video, Shortcodes, Sitemaps, Update Center and Hexa WP Core under Settings → JPN Tools. Section and status links navigate to their selected views. Old dashboard links retain their selected view and query parameters.
 - **Use:** The Notifications tab preserves the stored message fields and exports event photo ZIPs for Today, Tomorrow and the next seven days.
 - **Extend:** `hexa_jpn_tools_dashboard_tabs`, `hexa_jpn_tools_render_dashboard_tab`, and `hexa_jpn_tools_dashboard_tab_groups` add and arrange sections.
 - **Code:** `src/Admin/Dashboard.php`, `src/Admin/EventExports.php`.

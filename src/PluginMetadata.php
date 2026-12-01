@@ -10,7 +10,7 @@ final class PluginMetadata
     public const NAME = 'Hexa JPN Tools';
     public const SLUG = 'hexa-jpn-tools';
     public const PREFIX = 'hexa_jpn_tools';
-    public const VERSION = '1.22.2';
+    public const VERSION = '1.22.3';
     public const MAIN_FILE = 'hexa-jpn-tools.php';
     public const REPO = 'mikeyperes/hexa-jpn-tools';
     public const BRANCH = 'main';
@@ -30,7 +30,7 @@ final class PluginMetadata
     /** Return the canonical dashboard URL, optionally with a section selected. */
     public static function adminUrl(string $tab = ''): string
     {
-        $url = admin_url('admin.php?page=' . self::ADMIN_PAGE);
+        $url = admin_url('options-general.php?page=' . self::ADMIN_PAGE);
         return $tab === '' ? $url : add_query_arg('tab', $tab, $url);
     }
 }

@@ -34,20 +34,19 @@ final class Dashboard
     /** Register admin navigation and process field forms before headers are sent. */
     public function register(): void
     {
+        add_action('admin_menu', [$this, 'redirectLegacyDashboard']);
         add_action('admin_menu', [$this, 'menu']);
-        add_action('admin_init', [$this, 'redirectLegacyDashboard']);
     }
 
     /** Add one menu entry, with field assets only on sections that render them. */
     public function menu(): void
     {
-        $screen = add_menu_page(
+        $screen = add_options_page(
             __('JPN Tools', PluginMetadata::SLUG),
             __('JPN Tools', PluginMetadata::SLUG),
             PluginMetadata::CAPABILITY,
             PluginMetadata::ADMIN_PAGE,
-            [$this, 'render'],
-            'dashicons-calendar-alt'
+            [$this, 'render']
         );
         if ($screen && in_array($this->activeTab(), ['notifications', 'latest-video'], true)) {
             add_action('load-' . $screen, static function (): void {
@@ -60,9 +59,28 @@ final class Dashboard
     /** Keep old dashboard bookmarks usable after consolidating the menu. */
     public function redirectLegacyDashboard(): void
     {
+        if (!current_user_can(PluginMetadata::CAPABILITY)) {
+            return;
+        }
+
+        global $pagenow;
+
         $old = (new AjaxRequest())->key('page', '', 'get');
+
+        // Summary: preserve bookmarks and email links to the former top-level dashboard.
+        // Issue: WordPress can reject the old admin.php URL once the dashboard moves under Settings.
+        // Solution: redirect before WordPress checks the menu page, carrying the original query to the canonical URL.
+        if ($pagenow === 'admin.php' && $old === PluginMetadata::ADMIN_PAGE) {
+            $query = wp_unslash($_GET);
+            unset($query['page']);
+            $queryString = http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+            $destination = PluginMetadata::adminUrl();
+            wp_safe_redirect($queryString === '' ? $destination : $destination . '&' . $queryString);
+            exit;
+        }
+
         $tabs = ['notifications-dashboard' => 'notifications', LatestVideo::PAGE => 'latest-video'];
-        if (isset($tabs[$old]) && current_user_can(PluginMetadata::CAPABILITY)) {
+        if (isset($tabs[$old])) {
             wp_safe_redirect(PluginMetadata::adminUrl($tabs[$old]));
             exit;
         }

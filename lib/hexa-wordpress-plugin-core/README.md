@@ -19,6 +19,10 @@
 
 ## Features
 
+### Host tab navigation
+- **Does:** Uses normal links and browser history for server-rendered tabs, or swaps the panel in place when the host supplies an AJAX action.
+- **Code:** `src/WpAdminTabs/HostTabsRenderer.php`. Run `node tests/host-tabs-navigation.js` to check both modes.
+
 Email templates support editable HTML sections, sample previews with rendered headers, and plain-text MIME alternatives.
 
 ### Dark sign-in screens

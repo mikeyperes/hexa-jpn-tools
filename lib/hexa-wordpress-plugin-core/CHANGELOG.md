@@ -1,3 +1,7 @@
+## 3.69.2 - 2026-12-01
+
+- Let server-rendered host tabs follow their links and keep AJAX tabs swapping in place.
+
 ## 3.69.1 - 2026-12-01
 
 - Keep the sign-in card's title, spacing and links intact inside page-content templates that restyle headings, paragraphs and links.
