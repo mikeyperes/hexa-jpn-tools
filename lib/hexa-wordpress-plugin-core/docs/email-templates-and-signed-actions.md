@@ -7,7 +7,11 @@ owns template IDs, defaults, the available shortcodes, sample values, and live
 values. Set the six fields with keys `from`, `to`, `reply_to`, `subject`,
 `body`, and `signature`. Body and signature accept ordinary WordPress post
 HTML. A registered shortcode interpolates a scalar value in one pass. Pass
-plain text and plain URLs rather than HTML in the replacement data.
+plain text and plain URLs by default. Plugins can register specific
+shortcodes as HTML sections using the last `EmailTemplate` constructor
+argument. Core sanitizes those sections and displays them with sample images
+in Preview. Review mail is sent as HTML with a plain-text MIME alternative
+that includes the link destinations.
 
 Create one `EmailTemplates` with the plugin prefix. Add each `EmailTemplate`
 with its ID, label, defaults, and sample values keyed by shortcode. Call

@@ -25,6 +25,7 @@ use Hexa\JpnTools\Frontend\Shortcodes;
 use Hexa\JpnTools\Frontend\WhatsAppFeed;
 use Hexa\JpnTools\Hosts\HostDirectory;
 use Hexa\JpnTools\Hosts\HostMap;
+use Hexa\JpnTools\Hosts\HostPortal;
 use Hexa\JpnTools\Integration\CoreIntegration;
 use Hexa\JpnTools\Migrations\Migration;
 use Hexa\JpnTools\Rest\EventBindings;
@@ -84,6 +85,7 @@ final class Plugin
         (new Dashboard($exports))->register();
         SitemapTypes::register();
         (new SubmissionsModule())->register();
+        (new HostPortal())->register();
         (new NotificationDashboard($queries, $dates))->register();
         $relations->register();
         $downloads = new PhotoDownloads($queries, $dates);

@@ -93,7 +93,35 @@ final class EmailTemplates {
             $headers[] = 'Reply-To: ' . $reply;
         }
 
-        return wp_mail( [ $to ], $message['subject'], $message['body'] . $message['signature'], $headers );
+        $body = $message['body'] . $message['signature'];
+        $plain = self::plain_text( $body );
+        // Pair the alternative with this one message, including when WordPress reuses its mailer.
+        $add_alternative = static function ( $mailer ) use ( $message, $plain ): void {
+            if ( $mailer->Subject === $message['subject'] ) {
+                $mailer->AltBody = $plain;
+            }
+        };
+        add_action( 'phpmailer_init', $add_alternative );
+        try {
+            return wp_mail( [ $to ], $message['subject'], $body, $headers );
+        } finally {
+            remove_action( 'phpmailer_init', $add_alternative );
+        }
+    }
+
+    /** Preserve paragraph boundaries and destinations in the plain-text MIME alternative. */
+    public static function plain_text( string $html ): string {
+        $html = preg_replace_callback(
+            '~<a\b[^>]*\bhref=(["\'])(.*?)\1[^>]*>(.*?)</a>~is',
+            static function ( array $link ): string {
+                $label = trim( wp_strip_all_tags( $link[3] ) );
+                return $label === '' || $label === $link[2] ? $link[2] : $label . ' (' . $link[2] . ')';
+            },
+            $html
+        ) ?? $html;
+        $html = preg_replace( '~<br\s*/?>|</(?:p|div|li|tr|h[1-6])\s*>~i', "\n", $html ) ?? $html;
+        $text = html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+        return trim( preg_replace( '~\h*\n(?:\h*\n){2,}~u', "\n\n", $text ) ?? $text );
     }
 
     /** Accept a single mailbox with an optional display name and reject header delimiters. */

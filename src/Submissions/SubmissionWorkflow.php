@@ -48,7 +48,11 @@ final class SubmissionWorkflow
         if ($result['created']) {
             $this->sendNotice($result['id'], false);
             if (true === apply_filters(PluginMetadata::PREFIX . '_submission_auto_review', false, $type, $payload)) {
-                $this->decide($result['id'], 'approve');
+                try {
+                    $this->decide($result['id'], 'approve');
+                } catch (RuntimeException) {
+                    // The saved record remains available for review and retry.
+                }
             }
         }
         return $result['id'];
@@ -105,7 +109,9 @@ final class SubmissionWorkflow
                 if (!empty($row[$field])) {
                     return true;
                 }
-                $row['payload']['flags'] = $this->flags->for($row['type'], $row['payload'], $row['id']);
+                if (!$decision && $row['type'] === 'event') {
+                    $row['payload']['similar_events'] = $this->flags->similarEvents($row['payload'], $row['id']);
+                }
                 $accepted = $decision ? $this->emails->decision($row) : $this->emails->review($row, $this->page);
                 return $accepted && $this->store->mark_sent($id, $decision);
             });

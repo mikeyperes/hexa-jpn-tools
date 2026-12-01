@@ -1,3 +1,8 @@
+## 3.68.3 - 2026-12-01
+
+- Support registered HTML sections in editable email templates and show formatted images and Reply-To in Preview.
+- Send rendered HTML with a plain-text alternative that preserves link destinations.
+
 ## 3.68.2 - 2026-12-01
 
 - Use a dedicated public WordPress confirmation route on sites that restrict access to wp-admin.

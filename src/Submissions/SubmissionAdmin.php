@@ -82,6 +82,17 @@ final class SubmissionAdmin
                 : __('The action did not complete. Check the current status before retrying.', PluginMetadata::SLUG)) . '</p>';
         }
 
+        $selected = $request->int('submission', 0, 'get');
+        if ($selected > 0) {
+            $row = $this->store->find($selected);
+            if ($row !== null) {
+                $this->renderRow($row);
+            } else {
+                echo '<p>' . esc_html__('This submission is no longer available.', PluginMetadata::SLUG) . '</p>';
+            }
+            return;
+        }
+
         $rows = $this->store->list($status, $request->int('before', PHP_INT_MAX, 'get'), 26);
         if ($rows === []) {
             echo '<p>' . esc_html__('No submissions in this view.', PluginMetadata::SLUG) . '</p>';
@@ -107,6 +118,14 @@ final class SubmissionAdmin
         $body = '<p id="submission-' . $row['id'] . '">'
             . esc_html(ucfirst($row['type']) . ' #' . $row['id'] . ' · ' . $row['created_at'] . ' UTC') . '</p>'
             . '<p>' . nl2br(esc_html($this->emails->summary($row))) . '</p>';
+        if (!empty($payload['flyer_id'])) {
+            $flyerId = (int) $payload['flyer_id'];
+            $image = wp_get_attachment_image($flyerId, 'medium');
+            $url = wp_get_attachment_url($flyerId);
+            if ($image && $url) {
+                $body .= '<p><a href="' . esc_url($url) . '">' . $image . '</a></p>';
+            }
+        }
         if ($row['status'] === 'pending') {
             $body .= $this->decisionForm($row['id'], ['approve' => __('Approve', PluginMetadata::SLUG), 'deny' => __('Deny', PluginMetadata::SLUG)], true);
             if (empty($row['review_sent_at'])) {

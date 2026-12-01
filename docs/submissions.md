@@ -15,7 +15,7 @@ signed link. A link opens a cookie-free confirmation page. Only confirming
 its button records a decision.
 
 An approved event enters the selected city's Code pending queue with a
-stable WordPress submission ID. An approved existing-host claim attaches
+stable WordPress submission ID. An optional JPG, PNG or WebP flyer up to 3 MB is saved with the submission and attached to the Code pending record. An approved existing-host claim attaches
 the claimant fields to that account and sends a WordPress set-password
 link with a 48-hour lifetime. An approved unknown organization becomes a
 staff-only draft without creating a WordPress login. Denials can include a
@@ -30,3 +30,30 @@ The profile link can be styled with `.jpn-profile-claim`.
 Site setup needs an approved reviewer email, a saved managed Turnstile
 widget, a Code event intake URL, and matching vault credentials provisioned
 through the service owners. Store no credential in the source.
+
+
+## Review emails
+
+Profile claim review and Event submission review each have their own
+editable template on JPN Tools → Emails. The default From is the site's
+no-reply address. Reply-To is the submitter's email. Preview uses inert
+sample links, and the review messages include a plain-text alternative.
+
+The review sections cover the host profile, recent events, claimant
+details, event fields, the flyer, and likely duplicates. Individual fields,
+review actions, and the exact dashboard link are also available as
+shortcodes in the editor. A claim can include an optional message.
+
+## Host portal
+
+A site that enables the host portal can place `[jpn_host_sign_in]` on its
+assigned sign-in page. WordPress authenticates the account and the portal
+presents My Profile, My Events, and Submit an Event. The dedicated host role
+gets basic read access and the three custom tools. Profile saves target the
+current user, and My Events is scoped to that user's event authorship.
+
+The logo writes to the avatar metadata already used by the public profile.
+Hosts can edit public details and social URLs. Instagram is first and has a
+note explaining the daily scan. Only a staff-set `jpn_auto_approve` value
+allows a host's signed-in event to skip the WordPress review. The same Code
+receipt and email delivery rules apply.

@@ -22,9 +22,13 @@ final class CodeDelivery
         }
 
         $payload = $row['payload'];
+        $request = ['submission_id' => $row['id'], 'source' => $payload['source'], 'fields' => $payload['fields']];
+        if (!empty($payload['flyer_id'])) {
+            $request['flyer'] = (new SubmissionFlyer())->forCode((int) $payload['flyer_id']);
+        }
         $response = (new SignedJsonClient('X-JPN-Site-'))->post(
             $url,
-            ['submission_id' => $row['id'], 'source' => $payload['source'], 'fields' => $payload['fields']],
+            $request,
             $key,
             SubmissionConfig::domain(),
             12,

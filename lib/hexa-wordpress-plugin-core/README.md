@@ -18,6 +18,8 @@
 
 ## Features
 
+Email templates support editable HTML sections, sample previews with rendered headers, and plain-text MIME alternatives.
+
 ### Moderated form submissions
 
 - **Does:** Saves repeatable submissions with an idempotency key, pending/approved/denied states, decision receipts, and separate mail delivery tracking.

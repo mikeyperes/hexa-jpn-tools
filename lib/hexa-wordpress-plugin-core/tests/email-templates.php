@@ -21,6 +21,19 @@ final class WP_Error {
 /** Capture the registered WordPress AJAX callback. */
 function add_action( string $name, callable $callback ): void { $GLOBALS['hooks'][ $name ] = $callback; }
 
+/** Remove only the callback owned by the current send. */
+function remove_action( string $name, callable $callback ): void {
+    if ( ( $GLOBALS['hooks'][ $name ] ?? null ) === $callback ) {
+        unset( $GLOBALS['hooks'][ $name ] );
+    }
+}
+
+/** Strip HTML while preserving readable alternative text. */
+function wp_strip_all_tags( string $value, bool $remove_breaks = false ): string {
+    $value = strip_tags( $value );
+    return trim( $remove_breaks ? preg_replace( '/[\r\n\t ]+/', ' ', $value ) : $value );
+}
+
 /** Read an isolated per-test settings store. */
 function get_option( string $key, mixed $default = false ): mixed { return $GLOBALS['options'][ $key ] ?? $default; }
 
@@ -35,7 +48,12 @@ function update_option( string $key, mixed $value, bool $autoload ): bool {
 
 /** Capture the generated message without sending email. */
 function wp_mail( string|array $to, string $subject, string $body, array $headers ): bool {
-    $GLOBALS['mail'][] = compact( 'to', 'subject', 'body', 'headers' );
+    $mailer = (object) [ 'Subject' => $subject, 'AltBody' => '' ];
+    if ( isset( $GLOBALS['hooks']['phpmailer_init'] ) ) {
+        ($GLOBALS['hooks']['phpmailer_init'])( $mailer );
+    }
+    $alternative = $mailer->AltBody;
+    $GLOBALS['mail'][] = compact( 'to', 'subject', 'body', 'headers', 'alternative' );
     return true;
 }
 
@@ -146,6 +164,11 @@ check( str_contains( $rendered['body'], '[unregistered]' ), 'Unregistered shortc
 check( $templates->send( 'review', $sample ), 'Live send accepted in fixture' );
 check( str_contains( $GLOBALS['mail'][0]['body'], '<strong>JPN Review</strong>' ), 'Signature included' );
 check( in_array( 'Reply-To: reply@example.test', $GLOBALS['mail'][0]['headers'], true ), 'Reply-to set' );
+check( str_contains( $GLOBALS['mail'][0]['alternative'], 'Open (https://example.test/?a=1&b=2)' ), 'Plain-text alternative keeps link destinations' );
+check( ! isset( $GLOBALS['hooks']['phpmailer_init'] ), 'Alternative hook does not leak into other messages' );
+$fragment = new EmailTemplate( 'fragment', 'Fragment', [], [ 'section' => '<strong>Sample</strong>' ], [ 'section' ] );
+check( '<strong>Sample</strong>' === $fragment->expand( '[section]', $fragment->samples, true ), 'Registered HTML section renders in the preview' );
+check( 'Sample' === $fragment->expand( '[section]', $fragment->samples ), 'HTML section is plain text in header context' );
 check( ! $templates->send( 'review', array_replace( $sample, [ 'email' => 'invalid mailbox' ] ) ), 'Bad recipient rejected' );
 check( ! $templates->send( 'review', array_replace( $sample, [ 'email' => "sample@example.test\r\nBcc: hidden@example.test" ] ) ), 'Header line injection cannot create a recipient' );
 

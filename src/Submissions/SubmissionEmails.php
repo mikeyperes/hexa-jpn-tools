@@ -18,7 +18,7 @@ final class SubmissionEmails
     private EmailTemplateEditor $editor;
 
     /** Share template definitions between delivery and the admin editor. */
-    public function __construct(private ClaimPassword $resets)
+    public function __construct(private ClaimPassword $resets, private SubmissionReviewEmail $review = new SubmissionReviewEmail())
     {
         $this->templates = new EmailTemplates(PluginMetadata::PREFIX);
         $this->defineTemplates();
@@ -45,10 +45,10 @@ final class SubmissionEmails
     /** Issue one pair of signed review links and send the formatted submission. */
     public function review(array $row, SignedActionPage $page): bool
     {
-        $data = $this->values($row);
+        $data = $this->values($row) + $this->review->values($row);
         $data['approve_link'] = $page->url((string) $row['id'], 'approve');
         $data['deny_link'] = $page->url((string) $row['id'], 'deny');
-        return $this->templates->send('review', $data);
+        return $this->templates->send($row['type'] === 'claim' ? 'claim_review' : 'event_review', $data);
     }
 
     /** Select the sender response and use WordPress's reset key for an approved host. */
@@ -89,6 +89,7 @@ final class SubmissionEmails
             'Source' => $payload['source'],
             'Organization' => $payload['organization'] ?? ($fields['host_name'] ?? ''),
             'Role' => $payload['role'] ?? '',
+            'Message' => $payload['message'] ?? '',
             'Website' => $payload['website'] ?? '',
             'Event' => $fields['title'] ?? '',
             'Starts' => $fields['start_date'] ?? '',
@@ -122,7 +123,7 @@ final class SubmissionEmails
             'submission_type' => $row['type'] === 'claim' ? 'profile claim' : 'event submission',
             'title' => $fields['title'] ?? $payload['organization'] ?? '',
             'summary' => $this->summary($row),
-            'dashboard_link' => PluginMetadata::adminUrl('submissions'),
+            'dashboard_link' => add_query_arg('submission', $row['id'], PluginMetadata::adminUrl('submissions')),
             'login_link' => SubmissionConfig::login(),
         ];
     }
@@ -154,13 +155,6 @@ final class SubmissionEmails
             'signature' => '<p>[site_name]</p>',
         ];
         $definitions = [
-            'review' => ['Review request', [
-                'to' => '[reviewer_email]',
-                'reply_to' => '',
-                'subject' => 'Review [submission_type]: [title]',
-                'body' => '<p>A new [submission_type] is ready for review.</p><p>[summary]</p>'
-                    . '<p><a href="[approve_link]">Approve</a> | <a href="[deny_link]">Deny</a> | <a href="[dashboard_link]">Open Submissions</a></p>',
-            ]],
             'event_approved' => ['Event approved', [
                 'subject' => 'Your event was approved: [title]',
                 'body' => '<p>Hi [sender_name],</p><p>We approved [title]. It will appear in the next roundup.</p>',
@@ -179,6 +173,15 @@ final class SubmissionEmails
                 'body' => '<p>Hi [sender_name],</p><p>We could not approve [title].</p><p>[deny_reason]</p>',
             ]],
         ];
+
+        $reviewDefaults = [
+            'to' => '[reviewer_email]',
+            'reply_to' => '[sender_email]',
+        ] + $defaults;
+        foreach (SubmissionReviewEmail::definitions() as $id => [$label, $fields]) {
+            $reviewSample = SubmissionReviewEmail::sample() + $sample;
+            $this->templates->add(new EmailTemplate($id, $label, $fields + $reviewDefaults, $reviewSample, SubmissionReviewEmail::SECTIONS));
+        }
 
         foreach ($definitions as $id => [$label, $fields]) {
             $this->templates->add(new EmailTemplate($id, $label, $fields + $defaults, $sample));

@@ -100,14 +100,21 @@ final class SubmissionForms
         }
 
         $result = 'failed';
+        $flyer = 0;
         $nonce = $request->text('jpn_form_nonce', '', 'post');
         if (wp_verify_nonce($nonce, self::ACTION . '_' . $type)) {
             try {
                 $form = $request->all('post');
                 $payload = $this->input->validate($type, $form);
+                $payload = (array) apply_filters(PluginMetadata::PREFIX . '_submission_origin', $payload, $type);
                 $token = $request->raw('cf-turnstile-response', '', 'post');
                 if (is_string($token) && $this->protection->allows($token, $payload['email'], $_SERVER)) {
-                    $payload = (array) apply_filters(PluginMetadata::PREFIX . '_submission_origin', $payload, $type);
+                    if ($type === 'event') {
+                        $flyer = (new SubmissionFlyer())->upload();
+                        if ($flyer > 0) {
+                            $payload['flyer_id'] = $flyer;
+                        }
+                    }
                     $this->workflow->submit($type, 'form:' . hash('sha256', $token), $payload);
                     $result = 'received';
                 } else {
@@ -120,7 +127,10 @@ final class SubmissionForms
             }
         }
 
-        $target = SubmissionConfig::page($page);
+        if ($result !== 'received') {
+            (new SubmissionFlyer())->discard($flyer);
+        }
+        $target = (string) apply_filters(PluginMetadata::PREFIX . '_submission_return_url', SubmissionConfig::page($page), $type);
         $host = $request->int('host_id', 0, 'post');
         if ($type === 'claim' && $host > 0) {
             $target = add_query_arg('claim_host', $host, $target);
@@ -156,7 +166,7 @@ final class SubmissionForms
         $message = match ((new AjaxRequest())->key('jpn_form', '', 'get')) {
             'received' => __('Thank you. We received your submission.', PluginMetadata::SLUG),
             'protection' => __('The security check could not be completed. Wait a few minutes and try again.', PluginMetadata::SLUG),
-            'invalid' => __('Check the required fields and the dates, then try again.', PluginMetadata::SLUG),
+            'invalid' => __('Check the required fields, dates, and any flyer image, then try again.', PluginMetadata::SLUG),
             'failed' => __('We could not verify the submission. Reload the page and try again.', PluginMetadata::SLUG),
             default => '',
         };
@@ -174,7 +184,7 @@ final class SubmissionForms
             $html .= '<p class="jpn-submission-note">' . esc_html__('If you post your events on Instagram, please skip this form. We pick up those events automatically.', PluginMetadata::SLUG) . '</p>';
         }
 
-        $html .= '<form method="post" data-jpn-submission="' . esc_attr($type) . '" action="' . esc_url(home_url('/' . self::PATH . '/')) . '">'
+        $html .= '<form method="post" enctype="multipart/form-data" data-jpn-submission="' . esc_attr($type) . '" action="' . esc_url(home_url('/' . self::PATH . '/')) . '">'
             . '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">'
             . '<input type="hidden" name="submission_type" value="' . esc_attr($type) . '">'
             . wp_nonce_field(self::ACTION . '_' . $type, 'jpn_form_nonce', false, false)
@@ -199,6 +209,8 @@ final class SubmissionForms
             . $this->field('location_name', __('Venue', PluginMetadata::SLUG), 'text', false, 200)
             . $this->field('location_address', __('Venue address', PluginMetadata::SLUG), 'text', false, 300)
             . $this->field('external_url', __('RSVP or event website', PluginMetadata::SLUG), 'url', false, 2048)
+            . '<label>' . esc_html__('Flyer image (optional, up to 3 MB)', PluginMetadata::SLUG)
+            . '<input type="file" name="flyer" accept="image/jpeg,image/png,image/webp"></label>'
             . '<label>' . esc_html__('Description', PluginMetadata::SLUG) . '<textarea name="description" maxlength="8000" rows="5"></textarea></label>';
     }
 
@@ -211,7 +223,8 @@ final class SubmissionForms
         return '<input type="hidden" name="host_id" value="' . esc_attr((string) ($host->ID ?? 0)) . '">'
             . $this->field('organization', __('Organization', PluginMetadata::SLUG), 'text', true, 200, $host->display_name ?? '')
             . $this->field('role', __('Your role at the organization', PluginMetadata::SLUG), 'text', true, 120)
-            . $this->field('website', __('Organization website', PluginMetadata::SLUG), 'url', false, 2048);
+            . $this->field('website', __('Organization website', PluginMetadata::SLUG), 'url', false, 2048)
+            . '<label>' . esc_html__('Message (optional)', PluginMetadata::SLUG) . '<textarea name="message" maxlength="4000" rows="4"></textarea></label>';
     }
 
     /** Render one semantically labeled form control. */

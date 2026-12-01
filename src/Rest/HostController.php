@@ -66,7 +66,7 @@ final class HostController
 
         $values = [];
         if (array_key_exists('instagram_handle', $payload)) {
-            $instagram = $this->normalizeInstagram($payload['instagram_handle']);
+            $instagram = self::normalizeInstagram($payload['instagram_handle']);
             if ($instagram instanceof WP_Error) {
                 return $this->error($instagram->get_error_code(), $instagram->get_error_message(), 422);
             }
@@ -93,12 +93,12 @@ final class HostController
         $failures = [];
         foreach ($values as $field => $value) {
             $stored = match ($field) {
-                'instagram_handle' => $this->storeInstagram($userId, $value),
-                'auto_approve' => $this->storeAliases($userId, [
+                'instagram_handle' => self::storeInstagram($userId, $value),
+                'auto_approve' => self::storeAliases($userId, [
                     'jpn_auto_approve' => $value,
                     '_jpn_auto_approve' => self::AUTO_APPROVE_ACF_KEY,
                 ]),
-                'host_code' => $this->storeAliases($userId, [
+                'host_code' => self::storeAliases($userId, [
                     'jpn_host_code' => $value,
                     '_jpn_host_code' => self::HOST_CODE_ACF_KEY,
                 ]),
@@ -162,7 +162,8 @@ final class HostController
         ];
     }
 
-    private function normalizeInstagram(mixed $value): string|WP_Error
+    /** Share the integration handle rules with the host profile form. */
+    public static function normalizeInstagram(mixed $value): string|WP_Error
     {
         if (!is_scalar($value) && $value !== null) {
             return new WP_Error('invalid_instagram_handle', 'instagram_handle must be text or null.');
@@ -209,9 +210,10 @@ final class HostController
         return is_numeric($value) ? (int) $value : 0;
     }
 
-    private function storeInstagram(int $userId, string $handle): bool
+    /** Keep all legacy Instagram metadata aliases synchronized. */
+    public static function storeInstagram(int $userId, string $handle): bool
     {
-        return $this->storeAliases($userId, [
+        return self::storeAliases($userId, [
             'instagram_handle' => $handle,
             'jpn_instagram_handle' => $handle,
             'instagram_url' => $handle === '' ? '' : 'https://www.instagram.com/' . $handle . '/',
@@ -219,7 +221,7 @@ final class HostController
         ]);
     }
 
-    private function storeAliases(int $userId, array $values): bool
+    private static function storeAliases(int $userId, array $values): bool
     {
         foreach ($values as $key => $value) {
             if ((string) get_user_meta($userId, (string) $key, true) !== (string) $value) {

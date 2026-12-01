@@ -142,10 +142,11 @@ final class EmailTemplateEditor {
             if (payload.data.message) {
                 const mail = payload.data.message;
                 preview.querySelector('[data-email-headers]').textContent =
-                    [mail.from, mail.to, mail.reply_to, mail.subject].filter(Boolean).join(' · ');
+                    Object.entries({'From': mail.from, 'To': mail.to, 'Reply-To': mail.reply_to, 'Subject': mail.subject})
+                        .filter(([, value]) => value).map(([label, value]) => label + ': ' + value).join(' · ');
                 preview.querySelector('iframe').srcdoc =
-                    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">' +
-                    mail.body + mail.signature;
+                    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src https:">' +
+                    '<meta name="referrer" content="no-referrer">' + mail.body + mail.signature;
                 preview.hidden = false;
             }
             status.textContent = payload.data.status || form.dataset.ready;

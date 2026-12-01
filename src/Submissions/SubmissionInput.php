@@ -88,6 +88,7 @@ final class SubmissionInput
             'host_id' => $id,
             'organization' => $organization,
             'role' => $role,
+            'message' => mb_substr(sanitize_textarea_field($this->scalar($input['message'] ?? '')), 0, 4000),
             'website' => esc_url_raw($this->scalar($input['website'] ?? ''), ['http', 'https']),
         ];
     }
