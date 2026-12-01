@@ -37,7 +37,11 @@ final class ClaimApproval
             'show_ui' => true,
             'show_in_menu' => false,
             'show_in_rest' => false,
-            'map_meta_cap' => true,
+            // Summary: keep private host drafts restricted to the administrator's existing capability.
+            // Issue: remapping manage_options as a post capability denied access to other admin screens.
+            // Solution: check manage_options directly so draft registration cannot alter its global mapping.
+            // Test: tests/wp-submissions.php verifies the capability remains available after init.
+            'map_meta_cap' => false,
             'capabilities' => array_fill_keys([
                 'edit_post', 'read_post', 'delete_post', 'edit_posts', 'edit_others_posts', 'publish_posts',
                 'read_private_posts', 'delete_posts', 'delete_private_posts', 'delete_published_posts',

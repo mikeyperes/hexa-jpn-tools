@@ -24,6 +24,16 @@ $expect = static function (bool $condition, string $message): void {
     $GLOBALS['jpn_submission_fixture_assertions']++;
 };
 $GLOBALS['jpn_submission_fixture_assertions'] = 0;
+$previousUser = get_current_user_id();
+$administrator = (int) (get_users(['role' => 'administrator', 'fields' => 'ID', 'number' => 1])[0] ?? 0);
+try {
+    wp_set_current_user($administrator);
+    $expect(did_action('init') > 0 && post_type_exists(\Hexa\JpnTools\Hosts\ClaimApproval::DRAFT_TYPE), 'Private claim drafts have been registered.');
+    $expect($administrator > 0 && current_user_can('manage_options'), 'Administrators retain access to manage_options screens after draft registration.');
+    $expect(map_meta_cap('manage_options', $administrator) === ['manage_options'], 'WordPress maps manage_options directly without post context.');
+} finally {
+    wp_set_current_user($previousUser);
+}
 $workflow = SubmissionsModule::workflow();
 $expect($workflow instanceof SubmissionWorkflow, 'The installed public workflow is enabled.');
 $base = new SubmissionStore();

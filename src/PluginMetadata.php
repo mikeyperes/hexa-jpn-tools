@@ -10,7 +10,7 @@ final class PluginMetadata
     public const NAME = 'Hexa JPN Tools';
     public const SLUG = 'hexa-jpn-tools';
     public const PREFIX = 'hexa_jpn_tools';
-    public const VERSION = '1.22.0';
+    public const VERSION = '1.22.1';
     public const MAIN_FILE = 'hexa-jpn-tools.php';
     public const REPO = 'mikeyperes/hexa-jpn-tools';
     public const BRANCH = 'main';
