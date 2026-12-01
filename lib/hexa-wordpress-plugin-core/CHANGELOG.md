@@ -1,3 +1,8 @@
+## 3.68.0 - 2026-12-01
+
+- Add editable email templates with AJAX sample previews and test sends.
+- Add seven-day signed actions with a private, cookie-free POST confirmation and single-use token storage.
+
 ## 3.67.7 - 2026-11-29
 
 - Omit empty Elementor shortcode widgets for tags registered by their owning plugins.

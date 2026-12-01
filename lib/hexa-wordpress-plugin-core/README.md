@@ -18,6 +18,16 @@
 
 ## Features
 
+### Editable email templates
+- **Does:** Saves From, To, Reply-to, Subject, Body, and Signature. The editor previews sample data and sends a test to an editor-controlled destination.
+- **Use:** Register an EmailTemplate with EmailTemplates, then mount EmailTemplateEditor in the host admin tab. See [email templates and signed actions](docs/email-templates-and-signed-actions.md).
+- **Code:** src/EmailTemplates/.
+
+### Signed action links
+- **Does:** Issues a seven-day, record- and action-bound link with a standalone confirmation. The action requires a POST, with one atomic token claim.
+- **Use:** Register a SignedActionPage with host-defined actions, then generate each link from its record and action. See [the signed action contract](docs/email-templates-and-signed-actions.md#signed-actions).
+- **Code:** src/SignedActions/.
+
 ### Content import
 
 - **Does:** Brings public RSS records into a registered WordPress content type, retaining the permanent source identity and the editor’s field changes.

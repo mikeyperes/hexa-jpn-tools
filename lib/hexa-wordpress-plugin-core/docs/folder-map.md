@@ -26,6 +26,8 @@ The package version is stored in the root `VERSION` file. Root `bootstrap.php` s
 
 | Folder | Namespace | Purpose |
 | --- | --- | --- |
+| `src/EmailTemplates/` | `Hexa\PluginCore\EmailTemplates` | Editable email templates, scoped placeholders, preview and test sends. |
+| `src/SignedActions/` | `Hexa\PluginCore\SignedActions` | Expiring, record-bound links and POST-only confirmations. |
 | `src/AcfFieldFactory/` | `Hexa\PluginCore\AcfFieldFactory` | Reusable ACF field array factories for host field-group registrations. |
 | `src/ActivityLog/` | `Hexa\PluginCore\ActivityLog` | Activity logs and activity storage adapters. |
 | `src/BrandColors/` | `Hexa\PluginCore\BrandColors` | HWS brand color readers plus safe Elementor color and font-source discovery and resolution. |

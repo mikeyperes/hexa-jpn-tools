@@ -7,6 +7,8 @@ keys, shortcodes, options, or stored content.
 
 ## Features
 
+- Hexa WP Core 3.68.0 provides editable email templates and expiring signed confirmations for the submissions workflow.
+
 - PHP's local error log stays on the site and is excluded from Git and new releases.
 - Hexa WP Core 3.64.0 registers and edits the existing event and host fields with their original keys.
 

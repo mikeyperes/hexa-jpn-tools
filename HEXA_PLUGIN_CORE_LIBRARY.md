@@ -36,10 +36,17 @@ Root namespace: Hexa\PluginCore\
 Source root: src/
 Version source: VERSION
 
-Current release: 3.51.2
+Current release: 3.67.6
 ```
 
 Do not rename these.
+
+## Content Import
+
+Use Hexa\PluginCore\Library\Import\ImportEngine with a registered content
+type and a source adapter. It handles durable source identity, field ownership,
+hourly scheduling and ActivityLog reporting. The host declares its mapping
+and publication policy. See [content import](docs/import.md).
 
 ## Folder And Namespace Map
 
@@ -979,9 +986,11 @@ Use `AcfFieldGroupRegistry` to register fields in Core and preserve their toggle
 
 Namespace: Hexa\PluginCore\SchemaTools
 
-Classes: SchemaNodes, SchemaSources, SchemaIds, SchemaPage, SchemaContext, SchemaStructures, SchemaStructuresPanel, SchemaStructuresModule, SchemaGraph, SchemaDocumentRenderer, SchemaInjector, SchemaDashboardRenderer.
+Classes: SchemaNodes, SchemaSources, SchemaIds, SchemaPage, SchemaContext, SchemaStructures, LocalBusinessStructure, SchemaStructuresPanel, SchemaStructuresModule, SchemaGraph, SchemaDocumentRenderer, SchemaInjector, SchemaDashboardRenderer.
 
 `SchemaStructures::register( $owner, $args )` declares a plugin's structures (pages, types, modes, builder, sample page); each ships in its default mode, prints through `SchemaPage`, and gets `SchemaStructuresPanel::render( $owner )` and `wp hexa schema`. Builders take a `SchemaContext`, so the same builder serves the live page, a preview and a test. `SchemaNodes::person_profile( $record )` builds a complete Person from a plain record; see `docs/schema-structures.md`.
+
+`LocalBusinessStructure::definition( $records_for_page, $sample )` provides a default-off structure for mapped public WordPress pages. `FieldStructures\\LocalBusinessFields` owns its field definitions and converts stored values, including attachments, into records for `SchemaNodes::local_business()`. `SchemaNodes::opening_hours_specification()` normalizes a weekly day and time row.
 
 `SchemaGraph::web_url()` rejects wrong-shaped field values and returns only HTTP(S) URLs. Hosts should continue to later field sources when it returns an empty string. `SchemaGraph::sanitize_urls()` is the final fail-closed guard for URL-range properties, while `SchemaGraph::validation_issues()` exposes semantic property paths for tests and reports. `SchemaGraph::standalone_nodes()` converts reference-only objects to identifier URL values while preserving detached typed summaries for author, publisher, copyright-holder, and image properties, allowing every top-level graph node to remain independently detectable. A host can include `@id` and `@type` in an overridden typed-summary property map when relationships must stay explicitly linked to those independent nodes without repeating their descriptive fields. Valid URL lists, `Role` values for `url`, and structured policy nodes are preserved.
 
@@ -1393,6 +1402,8 @@ write progress steps to a transient
 
 ## Shortcodes
 
+Call `ElementorShortcodeVisibility::omit_empty_widgets_for( [ $tag ] )` from the host to omit wrappers around standalone Elementor shortcode widgets that return empty output.
+
 Namespace:
 
 ```text
@@ -1781,3 +1792,19 @@ Use `Hexa\PluginCore\ApiKeys\SignedJsonClient` for domain-bound HMAC HTTPS calls
 ## Press-release profile client
 
 `Hexa\PluginCore\PressReleaseProfiles\PressReleaseProfilesClient` reads public authors, exact author URLs, person searches and release lists from a configured HTTPS origin. Use `author`, `find_author`, `author_releases`, `search_people`, `person` and `releases`; all return success/data or failure/code/message envelopes. See `docs/press-release-profiles.md`. Hosts own the source URL, selected identity, UI and output.
+
+## Managed plugin updater setup
+
+Use `UpdaterConfig::from_managed_plugin_file()` from `Hexa\PluginCore\PluginUpdates` to build the update panel configuration from a main file, repository, slug and AJAX prefix. Use `LegacyPluginBasenameMigration::migrate()` to move an active legacy basename to the canonical file while keeping the host’s existing multisite and option policies. See [Managed plugin updaters](docs/updater.md#managed-plugin-updaters).
+
+## Legacy snippet compatibility
+
+Core supplies legacy snippet activation, WordPress debug logging, and switches that keep existing host markup. See [Legacy snippet compatibility](docs/legacy-snippet-compatibility.md).
+
+## Existing AJAX guards
+
+Use the shared AjaxGuard methods for WordPress nonce and capability checks when an existing action needs to retain its current response format. See [existing AJAX actions](docs/existing-ajax-actions.md).
+
+## Email templates and signed confirmation links
+
+Host plugins register editable templates and scoped sample shortcodes in `EmailTemplates`. The `SignedActions` module provides record-bound, seven-day links with a confirmation page and atomic single-use enforcement. See [the setup and testing contract](docs/email-templates-and-signed-actions.md).

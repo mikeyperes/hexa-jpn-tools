@@ -1804,3 +1804,7 @@ Core supplies legacy snippet activation, WordPress debug logging, and switches t
 ## Existing AJAX guards
 
 Use the shared AjaxGuard methods for WordPress nonce and capability checks when an existing action needs to retain its current response format. See [existing AJAX actions](docs/existing-ajax-actions.md).
+
+## Email templates and signed confirmation links
+
+Host plugins register editable templates and scoped sample shortcodes in `EmailTemplates`. The `SignedActions` module provides record-bound, seven-day links with a confirmation page and atomic single-use enforcement. See [the setup and testing contract](docs/email-templates-and-signed-actions.md).
