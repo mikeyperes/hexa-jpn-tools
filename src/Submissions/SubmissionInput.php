@@ -54,6 +54,11 @@ final class SubmissionInput
         }
 
         return [
+            // Summary: retain the date parser’s precision for local displays.
+            // Issue: a date-only input was stored as midnight and the review email displayed a time.
+            // Solution: preserve precision separately from the Code fields so an explicit midnight remains timed.
+            // Test: tests/wp-review-emails.php checks a date-only start and a timed midnight end.
+            'date_precision' => ['start' => $start['precision'], 'end' => $end['precision'] ?? ''],
             'fields' => [
                 'title' => $title,
                 'start_date' => $start['storage'],

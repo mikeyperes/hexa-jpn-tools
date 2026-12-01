@@ -44,6 +44,9 @@ final class SubmissionReviewEmail
         $payload = $row['payload'];
         $fields = $payload['fields'] ?? [];
         $claim = $row['type'] === 'claim';
+        $precision = $payload['date_precision'] ?? [];
+        $eventStart = $this->date($fields['start_date'] ?? '', $precision['start'] ?? '');
+        $eventEnd = $this->date($fields['end_date'] ?? '', $precision['end'] ?? '');
         $typed = $claim ? ($payload['organization'] ?? '') : ($fields['host_name'] ?? '');
         $host = $this->matchHost((int) ($payload['host_id'] ?? $payload['host_user_id'] ?? 0), $claim ? '' : $typed);
         $profile = $host ? (new HostDirectory(new EventDates()))->prepare([$host->ID])[$host->ID] ?? [] : [];
@@ -81,8 +84,8 @@ final class SubmissionReviewEmail
             'claim_role' => $payload['role'] ?? '',
             'claim_message' => $payload['message'] ?? '',
             'claim_email_domain' => $claim ? SubmissionFlags::claimDomainStatus($payload) : '',
-            'event_start' => $this->date($fields['start_date'] ?? ''),
-            'event_end' => $this->date($fields['end_date'] ?? ''),
+            'event_start' => $eventStart,
+            'event_end' => $eventEnd,
             'event_venue' => $fields['location_name'] ?? '',
             'event_address' => $fields['location_address'] ?? '',
             'event_rsvp_url' => $fields['external_url'] ?? '',
@@ -90,7 +93,7 @@ final class SubmissionReviewEmail
             'flyer_url' => $flyerId > 0 ? (string) wp_get_attachment_url($flyerId) : '',
             'claim_subject_prefix' => $host ? 'Profile claim' : 'New organization claim',
             'review_host_name' => $hostName,
-            'event_date' => $this->date((string) ($fields['start_date'] ?? ''), 'M j, Y'),
+            'event_date' => $this->date((string) ($fields['start_date'] ?? ''), 'date'),
             'review_host' => $this->hostSection($profile, $hostName, $photo),
             'recent_events' => $claim && $host ? $this->recentEvents($host->ID) : '',
             'claimant_details' => $claim ? self::section('Claimant', self::rows($sender + [
@@ -101,8 +104,8 @@ final class SubmissionReviewEmail
             ])) : '',
             'event_details' => $claim ? '' : self::section('Event details', self::rows([
                 'Host or organization supplied' => esc_html($typed),
-                'Starts' => esc_html($this->date($fields['start_date'] ?? '')),
-                'Ends' => esc_html($this->date($fields['end_date'] ?? '')),
+                'Starts' => esc_html($eventStart),
+                'Ends' => esc_html($eventEnd),
                 'Venue' => esc_html($fields['location_name'] ?? ''),
                 'Address' => esc_html($fields['location_address'] ?? ''),
                 'RSVP or event website' => self::link($fields['external_url'] ?? ''),
@@ -255,9 +258,15 @@ final class SubmissionReviewEmail
     }
 
     /** Show the event’s local date independently of the review email’s EST submission time. */
-    private function date(string $value, string $format = 'M j, Y, g:i A T'): string
+    private function date(string $value, string $precision): string
     {
-        return $value === '' ? '' : (new EventDates())->parse($value)->format($format);
+        if ($value === '') {
+            return '';
+        }
+        $dates = new EventDates();
+        $parsed = $dates->normalize($value);
+        $dateOnly = $precision === 'date' || $parsed['precision'] === 'date';
+        return $dates->formatTimestamp($parsed['timestamp'], $dateOnly ? 'M j, Y' : 'M j, Y, g:i A T');
     }
 
     /** Render one card section with email-client-compatible inline styles. */

@@ -42,7 +42,7 @@ sample links, and the review messages include a plain-text alternative.
 The review sections cover the host profile, recent events, claimant
 details, event fields, the flyer, and likely duplicates. Individual fields,
 review actions, and the exact dashboard link are also available as
-shortcodes in the editor. A claim can include an optional message.
+shortcodes in the editor. A claim can include an optional message. Date-only events show a calendar date and timed events show their local time.
 
 ## Host portal
 

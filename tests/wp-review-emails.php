@@ -102,7 +102,9 @@ try {
     $ts = (int) get_post_meta($event->ID, 'start_date_timestamp', true);
     $submission = $input->validate('event', $base + [
         'title' => get_the_title($event), 'host_name' => $host->display_name,
-        'start_date' => wp_date('Y-m-d H:i:s', $ts), 'location_name' => 'Fixture location',
+        'start_date' => wp_date('Y-m-d', $ts),
+        'end_date' => wp_date('Y-m-d 00:00:00', $ts),
+        'location_name' => 'Fixture location',
         'description' => 'TEST FIXTURE. Existing event data is included to verify duplicate links.',
     ], reply: false);
     $submission['flyer_id'] = get_post_thumbnail_id($event);
@@ -123,6 +125,8 @@ try {
     $expect($claimMail['subject'] === 'Profile claim: ' . $host->display_name . ' by ' . $base['name'], 'Claim subject names the actual host and claimant.');
     $expect(str_contains($claimMail['body'], get_author_posts_url($host->ID)) && str_contains($claimMail['body'], 'Recent events')
         && str_contains($claimMail['body'], 'TEST FIXTURE') && str_contains($claimMail['body'], 'EST'), 'Claim body includes public profile, events, claimant message, and EST time.');
+    $expect(str_contains($eventMail['body'], 'Starts</strong> · ' . wp_date('M j, Y', $ts) . '</p>'), 'A date-only submission shows the calendar date without a time.');
+    $expect(str_contains($eventMail['body'], 'Ends</strong> · ' . wp_date('M j, Y', $ts) . ', 12:00 AM '), 'An explicitly timed midnight retains its time.');
     $expect($eventMail['subject'] === 'Event submission: ' . get_the_title($event) . ' (' . $host->display_name . ') ' . wp_date('M j, Y', $ts), 'Event subject names the event, matched host, and date.');
     $expect(str_contains($eventMail['body'], 'Submitted flyer') && str_contains($eventMail['body'], 'Likely duplicates')
         && str_contains($eventMail['body'], (string) get_permalink($event)) && str_contains($eventMail['body'], get_author_posts_url($host->ID)), 'Event body includes flyer, matched host profile, and live duplicate link.');
