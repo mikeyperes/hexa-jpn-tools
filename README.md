@@ -69,7 +69,7 @@
 
 - **Does:** Saves protected forms locally, displays pending, approved and denied submissions, and sends editable review and decision emails. Event submitters provide name, email and a flyer up to 10 MB. They can include a WhatsApp number and event details, or send the event to the site’s configured WhatsApp number. Code extracts event facts before review. Profile claims collect Instagram, then save the approved handle to the host profile. Private host drafts use the site's existing administrator capability.
 - **Switch:** The site's `hexa_jpn_tools_submissions_enabled` setting. Ships off.
-- **Use:** `[jpn_submit_event]` and `[jpn_claim_profile_form]`. Administrators use JPN Tools → Submissions and Emails. Host profiles link to the selected claim form.
+- **Use:** `[jpn_submit_event]` and `[jpn_claim_profile_form]`. Administrators use JPN Tools → Submissions and Emails. Host profiles and directory results open a claim form with the organization name and photo (or its initials). Direct visits can enter an organization manually.
 - **Style:** See [submissions](docs/submissions.md). Both shortcodes accept `style="none"` and keep the form markup.
 - **Code:** `src/Submissions/`, `src/Hosts/ClaimApproval.php`, `src/Hosts/ClaimPassword.php`.
 

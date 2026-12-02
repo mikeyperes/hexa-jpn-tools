@@ -10,7 +10,7 @@ WordPress admin receive no JPN front-end assets.
 | --- | --- |
 | hexa-jpn-frontend | JPN photo grids, banners, event cards and detail pieces, related events, the JPN host directories, calendar, and host map. WordPress prints the registered handle once. |
 | hexa-jpn-recently-added | An expiring badge, the event filters, the host directory with event cards, or the JPN calendar. Those views can request badges through AJAX even when the first server render contains none. The claim directory omits event cards and does not load badge assets. |
-| hexa-jpn-claim-profile | The claim directory's assigned page, including when the directory returns cached cards. |
+| hexa-jpn-claim-profile | The claim directory's assigned page, including cached cards, for sites using the legacy Elementor form. |
 | hexa-jpn-photo-downloads | The photo downloads toolbar. |
 | hexa-jpn-whatsapp-feed | The WhatsApp-style feed shortcode. |
 | hexa-jpn-submissions and hexa-jpn-turnstile | Only enabled submission forms and the host profile claim link. The provider script is limited to actual forms. |

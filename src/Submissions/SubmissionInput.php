@@ -79,18 +79,33 @@ final class SubmissionInput
         ]);
     }
 
+    /** Read a site user ID or zero for the manual form, rejecting malformed selections. */
+    public static function claimHostId(mixed $value): ?int
+    {
+        if (!is_int($value) && (!is_string($value) || !preg_match('/\A(?:0|[1-9][0-9]*)\z/', $value))) {
+            return null;
+        }
+
+        $id = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+        return $id === false ? null : $id;
+    }
+
+    /** Resolve only a current WordPress host on the current city site. */
+    public static function claimHost(int $id): ?WP_User
+    {
+        $user = $id > 0 ? get_userdata($id) : false;
+        return $user instanceof WP_User && in_array(HostRole::ROLE, $user->roles, true) ? $user : null;
+    }
+
     /** Keep a selected organization tied to its live WordPress host record. */
     private function claim(array $input): array
     {
-        $id = absint($this->scalar($input['host_id'] ?? '0'));
-        $host = $id > 0 ? get_userdata($id) : null;
-        $organization = $this->text($input, 'organization', 200);
-        if ($id > 0 && (!$host instanceof WP_User || !in_array(HostRole::ROLE, $host->roles, true))) {
+        $id = self::claimHostId(array_key_exists('host_id', $input) ? $input['host_id'] : 0);
+        $host = self::claimHost($id ?? 0);
+        if ($id === null || ($id > 0 && $host === null)) {
             throw new InvalidArgumentException('The selected organization does not have an active host profile.');
         }
-        if ($host instanceof WP_User) {
-            $organization = $host->display_name;
-        }
+        $organization = $host?->display_name ?? $this->text($input, 'organization', 200);
         $instagram = $this->instagram($input['instagram'] ?? '');
         if ($organization === '' || $this->text($input, 'phone', 60) === '') {
             throw new InvalidArgumentException('Enter your organization and phone number.');

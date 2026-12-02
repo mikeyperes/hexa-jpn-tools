@@ -1,27 +1,24 @@
-/* Claim a profile: a host card's "Claim this profile" button writes that host into the
-   claim form's host field, marks the card as chosen and brings the form into view. */
+/* Keep host card selection working on sites that still use the legacy Elementor claim form. */
 (function () {
     'use strict';
 
     var FIELD = 'form_fields[host_profile]';
 
+    // Summary: let native claim links load the selected organization from WordPress.
+    // Issue: in-page selection could overwrite the native organization's label and hidden ID.
+    // Solution: handle the click only for the legacy Elementor field and keep the native link navigable.
     document.addEventListener('click', function (event) {
         var button = event.target.closest('[data-jpn-claim]');
-        if (!button) {
+        if (!button || document.querySelector('.jpn-submission--claim')) {
             return;
         }
-        var nativeForm = document.querySelector('form[data-jpn-submission="claim"]');
-        var field = nativeForm ? nativeForm.elements.organization : document.querySelector('[name="' + FIELD + '"]');
+        var field = document.querySelector('[name="' + FIELD + '"]');
         if (!field) {
             return;
         }
 
-        if (nativeForm) {
-            nativeForm.elements.host_id.value = button.getAttribute('data-jpn-host-id') || '0';
-            field.value = button.getAttribute('data-jpn-claim');
-        } else {
-            field.value = button.getAttribute('data-jpn-claim') + ' (' + button.getAttribute('data-jpn-claim-url') + ')';
-        }
+        event.preventDefault();
+        field.value = button.getAttribute('data-jpn-claim') + ' (' + button.getAttribute('data-jpn-claim-url') + ')';
         field.dispatchEvent(new Event('input', { bubbles: true }));
 
         document.querySelectorAll('[data-jpn-claim].is-selected').forEach(function (other) {
@@ -42,7 +39,7 @@
 
         var form = field.closest('form');
         (form || field).scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
-        var next = nativeForm ? nativeForm.elements.name : (form ? form.querySelector('[name="form_fields[name]"]') : null);
+        var next = form ? form.querySelector('[name="form_fields[name]"]') : null;
         if (next) {
             next.focus({ preventScroll: true });
         }

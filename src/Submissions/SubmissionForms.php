@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Hexa\JpnTools\Submissions;
 
 use Hexa\JpnTools\Admin\HostRole;
+use Hexa\JpnTools\Hosts\HostAvatar;
 use Hexa\JpnTools\PluginMetadata;
 use Hexa\JpnTools\Rest\HostController;
 use Hexa\JpnTools\Shortcodes\ShortcodeCatalog;
@@ -100,10 +101,14 @@ final class SubmissionForms
             return;
         }
 
-        $result = 'failed';
+        $hostId = $type === 'claim' ? SubmissionInput::claimHostId($request->raw('host_id', '0', 'post')) : 0;
+        $result = $hostId === null ? 'invalid' : 'failed';
         $flyer = 0;
         $nonce = $request->text('jpn_form_nonce', '', 'post');
-        if (wp_verify_nonce($nonce, self::ACTION . '_' . $type)) {
+        // Summary: bind the claim nonce to the host displayed by WordPress.
+        // Issue: the editable form could submit a host ID different from the profile shown.
+        // Solution: verify the nonce for this exact ID before resolving the current host and accepting the claim.
+        if ($hostId !== null && wp_verify_nonce($nonce, $this->nonceAction($type, $hostId))) {
             try {
                 $form = $request->all('post');
                 $payload = $this->input->validate($type, $form);
@@ -130,9 +135,8 @@ final class SubmissionForms
             (new SubmissionFlyer())->discard($flyer);
         }
         $target = (string) apply_filters(PluginMetadata::PREFIX . '_submission_return_url', SubmissionConfig::page($page), $type);
-        $host = $request->int('host_id', 0, 'post');
-        if ($type === 'claim' && $host > 0) {
-            $target = add_query_arg('claim_host', $host, $target);
+        if ($type === 'claim' && $hostId > 0) {
+            $target = add_query_arg('claim_host', $hostId, $target);
         }
         wp_safe_redirect(add_query_arg('jpn_form', $result, $target) . '#jpn-submission-form', 303);
         exit;
@@ -151,7 +155,7 @@ final class SubmissionForms
         $this->claimLinkPrinted = true;
         $this->style();
         echo '<div class="jpn-profile-claim"><a class="jpn-submission-button" href="'
-            . esc_url(add_query_arg('claim_host', $host->ID, SubmissionConfig::page('claim_profile'))) . '#jpn-submission-form">'
+            . esc_url(SubmissionConfig::claimUrl($host->ID)) . '">'
             . esc_html__('Claim this profile', PluginMetadata::SLUG) . '</a></div>';
     }
 
@@ -190,13 +194,17 @@ final class SubmissionForms
             }
         }
 
+        $host = $type === 'claim'
+            ? SubmissionInput::claimHost(SubmissionInput::claimHostId((new AjaxRequest())->raw('claim_host', '0', 'get')) ?? 0)
+            : null;
         $html .= '<form method="post" enctype="multipart/form-data" data-jpn-submission="' . esc_attr($type) . '" action="' . esc_url(home_url('/' . self::PATH . '/')) . '">'
             . '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">'
             . '<input type="hidden" name="submission_type" value="' . esc_attr($type) . '">'
-            . wp_nonce_field(self::ACTION . '_' . $type, 'jpn_form_nonce', false, false)
+            . wp_nonce_field($this->nonceAction($type, $host->ID ?? 0), 'jpn_form_nonce', false, false)
+            . ($type === 'claim' ? $this->claimOrganization($host) : '')
             . $this->field('name', __('Your name', PluginMetadata::SLUG), 'text', true, 200)
             . $this->field('email', __('Your email', PluginMetadata::SLUG), 'email', true, 254)
-            . ($type === 'event' ? $this->eventFields() : $this->claimFields())
+            . ($type === 'event' ? $this->eventFields() : $this->claimFields($host))
             . $widget . '<button class="jpn-submission-button" type="submit">'
             . esc_html($type === 'event' ? __('Submit event', PluginMetadata::SLUG) : __('Send claim', PluginMetadata::SLUG))
             . '</button></form></section>';
@@ -215,27 +223,57 @@ final class SubmissionForms
             . '</p><textarea id="jpn-event-description" name="description" aria-describedby="jpn-event-description-help" maxlength="8000" rows="5"></textarea></div>';
     }
 
-    /** Preselect only an existing host and provide a manual organization field for new requests. */
-    private function claimFields(): string
+    /**
+     * Summary: show the organization choice before asking for the claimant's details.
+     * Issue: the selected organization stayed editable and the manual help applied to both paths.
+     * Solution: show the site's host identity for a valid selection and place the help next to the manual field.
+     */
+    private function claimOrganization(?WP_User $host): string
     {
-        $id = (new AjaxRequest())->int('claim_host', 0, 'get');
-        $host = $id > 0 ? get_userdata($id) : null;
-        $host = $host && in_array(HostRole::ROLE, $host->roles, true) ? $host : null;
+        $hidden = '<input type="hidden" name="host_id" value="' . esc_attr((string) ($host->ID ?? 0)) . '">';
+        if ($host === null) {
+            return $hidden . '<div>'
+                . $this->field('organization', __('Organization', PluginMetadata::SLUG), 'text', true, 200, '', 'jpn-claim-organization-help')
+                . '<p id="jpn-claim-organization-help" class="jpn-claim-help">'
+                . esc_html__('Not listed? Enter your organization’s name above and we’ll set up its profile.', PluginMetadata::SLUG)
+                . '</p></div>';
+        }
+
+        $avatar = HostAvatar::url($host->ID);
+        $media = $avatar !== ''
+            ? '<img src="' . esc_url($avatar) . '" alt="" width="56" height="56">'
+            : '<span aria-hidden="true">' . esc_html(HostAvatar::initials($host->display_name)) . '</span>';
+        /* translators: %s: public name of the selected organization. */
+        $heading = sprintf(esc_html__('You are claiming: %s', PluginMetadata::SLUG), esc_html($host->display_name));
+        return $hidden . '<div class="jpn-claim-selection"><div class="jpn-claim-avatar">' . $media . '</div>'
+            . '<div><p class="jpn-claim-name">' . $heading . '</p>'
+            . '<a class="jpn-claim-change" href="' . esc_url(SubmissionConfig::claimUrl()) . '">'
+            . esc_html__('Not you? Choose another organization', PluginMetadata::SLUG) . '</a></div></div>';
+    }
+
+    /** Collect contact and optional details using the same claim fields for both modes. */
+    private function claimFields(?WP_User $host): string
+    {
         $instagram = $host ? (string) (HostController::summary($host)['instagram_handle'] ?? '') : '';
         return $this->field('phone', __('Phone', PluginMetadata::SLUG), 'tel', true, 60)
-            . '<input type="hidden" name="host_id" value="' . esc_attr((string) ($host->ID ?? 0)) . '">'
-            . $this->field('organization', __('Organization', PluginMetadata::SLUG), 'text', true, 200, $host->display_name ?? '')
             . $this->field('instagram', __('Instagram profile (@handle or URL)', PluginMetadata::SLUG), 'text', true, 2048, $instagram !== '' ? '@' . $instagram : '')
             . $this->field('website', __('Organization website', PluginMetadata::SLUG), 'url', false, 2048)
             . '<label>' . esc_html__('Message (optional)', PluginMetadata::SLUG) . '<textarea name="message" maxlength="4000" rows="4"></textarea></label>';
     }
 
-    /** Render one semantically labeled form control. */
-    private function field(string $name, string $label, string $type, bool $required, int $length, string $value = ''): string
+    /** Scope the existing WordPress nonce to the selected host where a claim has one. */
+    private function nonceAction(string $type, int $hostId): string
+    {
+        return self::ACTION . '_' . $type . ($hostId > 0 ? '_' . $hostId : '');
+    }
+
+    /** Render one visibly labeled form control and associate its help where provided. */
+    private function field(string $name, string $label, string $type, bool $required, int $length, string $value = '', string $helpId = ''): string
     {
         return '<label>' . esc_html($label) . '<input type="' . esc_attr($type) . '" name="'
             . esc_attr($name) . '" value="' . esc_attr($value) . '"' . ($required ? ' required' : '')
-            . ' maxlength="' . $length . '"></label>';
+            . ' maxlength="' . $length . '"'
+            . ($helpId !== '' ? ' aria-describedby="' . esc_attr($helpId) . '"' : '') . '></label>';
     }
 
     /** Load the submission layout only when a form or host CTA is visible. */

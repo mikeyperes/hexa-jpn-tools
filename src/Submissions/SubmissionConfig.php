@@ -48,6 +48,13 @@ final class SubmissionConfig
         return $page === null ? '' : home_url('/' . $page['slug'] . '/');
     }
 
+    /** Link to the city’s directory or to the form for a selected host. */
+    public static function claimUrl(int $hostId = 0): string
+    {
+        $url = self::page('claim_profile');
+        return $hostId > 0 ? add_query_arg('claim_host', $hostId, $url) . '#jpn-submission-form' : $url;
+    }
+
     /** Use the site's configured WordPress login for hosts and administrators. */
     public static function login(): string
     {

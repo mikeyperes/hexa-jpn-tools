@@ -1003,7 +1003,7 @@ a.jpn-host__chip--link:focus-visible {
 .jpn-flyer{min-height:100%;background:#000}
 .jpn-flyer,.hiz-pop{--hiz-accent:#25D366;--hiz-bg:#0A150D;--hiz-panel:#101712;--hiz-border:rgba(37,211,102,.22)}
 
-/* Claim a profile: the claim action is a button that fills the claim form on the page. */
+/* Claim a profile: style the directory link and legacy Elementor selection. */
 .jpn-host .jpn-host__claim,
 .jpn-host .jpn-host__claim:focus {
     border: 1px solid rgba(37, 211, 102, .5);

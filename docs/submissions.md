@@ -4,7 +4,11 @@ The public event and claim forms are off until the site's submission setting
 is enabled. Render them with `[jpn_submit_event]` and
 `[jpn_claim_profile_form]` in the site's pages. A host directory button sends
 the selected WordPress host ID to the claim form, and a host's author page
-links to the same form with its host selected.
+links to the same form with its host selected. A selected organization is
+shown as plain text with its uploaded photo or directory initials. The
+form checks the selected ID against its nonce and resolves the current
+host name on the server. Direct links and invalid selections show a labeled
+organization field with help underneath.
 
 The forms use the site's HWS Base Tools Turnstile widget, a WordPress nonce,
 and separate IP and sender rate limits. The public form POST and signed
@@ -29,7 +33,10 @@ The test recipient is the site's configured reviewer.
 The form wrapper is `.jpn-submission`. Style its `label`, `input`, and
 `textarea` elements, `.jpn-submission-note`, `.jpn-submission-status`, and
 `.jpn-submission-button`. Use `style="none"` to omit the bundled stylesheet.
-The profile link can be styled with `.jpn-profile-claim`.
+The profile link can be styled with `.jpn-profile-claim`. The selected
+organization uses `.jpn-claim-selection`, `.jpn-claim-avatar`,
+`.jpn-claim-name`, and `.jpn-claim-change`. The manual field uses
+`.jpn-claim-help` for its instructions.
 
 Site setup needs an approved reviewer email, a saved managed Turnstile
 widget, a Code event intake URL, and matching vault credentials provisioned

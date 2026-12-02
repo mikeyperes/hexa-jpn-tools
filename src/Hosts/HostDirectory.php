@@ -9,6 +9,7 @@ use Hexa\JpnTools\Shortcodes\ShortcodeCatalog;
 use Hexa\JpnTools\Events\EventDates;
 use Hexa\JpnTools\Events\RecentlyAdded;
 use Hexa\JpnTools\Rest\HostController;
+use Hexa\JpnTools\Submissions\SubmissionConfig;
 use Hexa\PluginCore\Search\SearchRegistry;
 
 /**
@@ -91,7 +92,7 @@ final class HostDirectory
         ShortcodeCatalog::profile('jpn_hosts', 'hexa_search', self::PROFILE, 'Host directory', 'Shows the searchable host listing.');
         ShortcodeCatalog::profile('jpn_hosts_claim', 'hexa_search', self::CLAIM_PROFILE, 'Claim directory', 'Shows the host list on the Claim a Profile page.');
 
-        // Claim a profile: the same search, with a compact card whose action fills the claim form.
+        // Claim a profile: the same search, with a compact card that links to the selected claim form.
         SearchRegistry::register(self::CLAIM_PROFILE, array_merge($config, [
             'render_item' => [$this, 'renderClaimCard'],
             'load_mode' => 'load_more',
@@ -298,7 +299,7 @@ final class HostDirectory
             'facebook' => $this->httpsUrl($this->userMetaText($hostId, 'facebook_url')),
             'instagram' => $handle !== '' ? 'https://www.instagram.com/' . rawurlencode($handle) . '/' : '',
             'instagram_handle' => $handle !== '' ? '@' . $handle : '',
-            'avatar_url' => $this->avatarUrl($hostId, 'large'),
+            'avatar_url' => HostAvatar::url($hostId, 'large'),
             'event_count' => (string) $stats['total'],
             'upcoming_count' => (string) $stats['upcoming'],
             'past_count' => (string) $stats['past'],
@@ -387,10 +388,10 @@ final class HostDirectory
         $stats = $host['stats'];
         $upcoming = (int) $stats['upcoming'];
 
-        $avatar = $this->avatarUrl($id, 'medium');
+        $avatar = HostAvatar::url($id, 'medium');
         $media = $avatar !== ''
             ? '<img' . ($this->avatarIsSquare($id) ? '' : ' class="jpn-host__logo"') . ' src="' . esc_url($avatar) . '" alt="' . esc_attr($feature ? $name : '') . '" loading="lazy" width="' . ($feature ? 160 : 96) . '" height="' . ($feature ? 160 : 96) . '">'
-            : '<span class="jpn-host__monogram" aria-hidden="true">' . esc_html($this->initials($name)) . '</span>';
+            : '<span class="jpn-host__monogram" aria-hidden="true">' . esc_html(HostAvatar::initials($name)) . '</span>';
 
         $meta = [];
         if ($host['area'] !== '') {
@@ -459,7 +460,7 @@ final class HostDirectory
             . ($feature ? '' : $facts)
             . '<div class="jpn-host__actions">'
             . ($claim
-                ? '<button type="button" class="jpn-host__cta jpn-host__claim" data-jpn-claim="' . esc_attr($name) . '" data-jpn-host-id="' . $id . '" data-jpn-claim-url="' . esc_url($url) . '">' . esc_html__('Claim this profile', 'hexa-jpn-tools') . '</button>'
+                ? '<a class="jpn-host__cta jpn-host__claim" href="' . esc_url(SubmissionConfig::claimUrl($id)) . '" data-jpn-claim="' . esc_attr($name) . '" data-jpn-claim-url="' . esc_url($url) . '">' . esc_html__('Claim this profile', 'hexa-jpn-tools') . '</a>'
                 : $contact . '<a class="jpn-host__cta" href="' . esc_url($url) . '">' . esc_html__('View host', 'hexa-jpn-tools') . '</a>')
             . '</div>'
             . '</div>'
@@ -633,22 +634,6 @@ final class HostDirectory
         return (string) preg_replace('#^www\.#i', '', $host);
     }
 
-    /** Uploaded One User Avatar image, or '' so the card shows a monogram instead of a gray silhouette. */
-    private function avatarUrl(int $userId, string $size = 'thumbnail'): string
-    {
-        global $wpdb;
-        $attachmentId = (int) get_user_meta($userId, $wpdb->get_blog_prefix() . 'user_avatar', true);
-        if ($attachmentId <= 0) {
-            return '';
-        }
-        $url = (string) wp_get_attachment_image_url($attachmentId, $size);
-        if ($url === '' || preg_match('/no-photo|placeholder|default-avatar/i', $url)) {
-            return '';
-        }
-
-        return $url;
-    }
-
     /** Non-square logos get an inset so the round frame never clips them. */
     private function avatarIsSquare(int $userId): bool
     {
@@ -656,21 +641,5 @@ final class HostDirectory
         $meta = wp_get_attachment_metadata((int) get_user_meta($userId, $wpdb->get_blog_prefix() . 'user_avatar', true));
 
         return !empty($meta['width']) && (int) $meta['width'] === (int) ($meta['height'] ?? 0);
-    }
-
-    private function initials(string $name): string
-    {
-        $words = preg_split('/[\s&+\-–]+/u', trim((string) preg_replace('/[^\p{L}\p{N}\s&+\-–]/u', '', $name))) ?: [];
-        $letters = '';
-        foreach ($words as $word) {
-            if ($word !== '' && !in_array(mb_strtolower($word), ['the', 'of', 'at', 'and', 'for'], true)) {
-                $letters .= mb_strtoupper(mb_substr($word, 0, 1));
-            }
-            if (mb_strlen($letters) >= 2) {
-                break;
-            }
-        }
-
-        return $letters !== '' ? $letters : '•';
     }
 }

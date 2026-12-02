@@ -3,7 +3,7 @@
  * Plugin Name: Hexa JPN Tools
  * Plugin URI: https://github.com/mikeyperes/hexa-jpn-tools
  * Description: JPN event management, host tools, and the authenticated Code.Hexa integration contract.
- * Version: 1.22.3
+ * Version: 1.22.4
  * Requires at least: 6.0
  * Requires PHP: 8.1
  * Author: Michael Peres
