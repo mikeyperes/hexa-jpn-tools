@@ -18,32 +18,36 @@ final class EventRelations
 
     public function register(): void
     {
-        add_action('elementor/query/jpn_home_upcoming_events', [$this, 'configureUpcomingQuery']);
-        add_action('elementor/query/jpn_past_events', [$this, 'configurePastQuery']);
-        add_action('elementor/query/jpn_host_upcoming_events', [$this, 'configureHostUpcomingQuery']);
-        add_action('elementor/query/jpn_host_past_events', [$this, 'configureHostPastQuery']);
+        add_action('elementor/query/jpn_home_upcoming_events', [$this, 'configureUpcomingQuery'], 10, 2);
+        add_action('elementor/query/jpn_past_events', [$this, 'configurePastQuery'], 10, 2);
+        add_action('elementor/query/jpn_host_upcoming_events', [$this, 'configureHostUpcomingQuery'], 10, 2);
+        add_action('elementor/query/jpn_host_past_events', [$this, 'configureHostPastQuery'], 10, 2);
         add_filter('the_content', [$this, 'renderRelatedEvents'], 25);
     }
 
-    public function configureUpcomingQuery($query): void
+    /** Configure the event loop while retaining pagination for widgets that display it. */
+    private function configureLoop(WP_Query $query, bool $upcoming, ?object $widget): void
+    {
+        // Summary: share the numeric start clause and skip totals only for unpaged loops.
+        // Issue: every Elementor grid paid for a second date join and a result count.
+        // Solution: use the widget's pagination setting, keeping totals for Load More and filters.
+        foreach ($this->queries->startDateArguments(EventDates::startOfToday(), $upcoming) as $key => $value) {
+            $query->set($key, $value);
+        }
+        $query->set('meta_query', []);
+        if ($widget !== null && $widget->get_settings('pagination_type') === '') {
+            $query->set('no_found_rows', true);
+        }
+    }
+
+    /** Keep the earliest eligible event from each related series in the upcoming loop. */
+    public function configureUpcomingQuery($query, ?object $widget = null): void
     {
         if (!$query instanceof WP_Query) {
             return;
         }
 
-        $query->set('post_type', 'event');
-        $query->set('post_status', 'publish');
-        $query->set('meta_key', 'start_date_timestamp');
-        $query->set('orderby', 'meta_value_num');
-        $query->set('order', 'ASC');
-        $query->set('ignore_sticky_posts', true);
-        $query->set('meta_query', [[
-            'key' => 'start_date_timestamp',
-            'value' => EventDates::startOfToday(),
-            'compare' => '>=',
-            'type' => 'NUMERIC',
-        ]]);
-
+        $this->configureLoop($query, true, $widget);
         $excluded = $this->relatedUpcomingExclusions();
         if ($excluded !== []) {
             $query->set('post__not_in', array_values(array_unique(array_merge(
@@ -54,58 +58,36 @@ final class EventRelations
     }
 
     /** Elementor Loop Grid query ID `jpn_past_events`: published events that started before today, newest first. */
-    public function configurePastQuery($query): void
+    public function configurePastQuery($query, ?object $widget = null): void
     {
         if (!$query instanceof WP_Query) {
             return;
         }
 
-        $query->set('post_type', 'event');
-        $query->set('post_status', 'publish');
-        $query->set('meta_key', 'start_date_timestamp');
-        $query->set('orderby', 'meta_value_num');
-        $query->set('order', 'DESC');
-        $query->set('ignore_sticky_posts', true);
-        $query->set('meta_query', [[
-            'key' => 'start_date_timestamp',
-            'value' => EventDates::startOfToday(),
-            'compare' => '<',
-            'type' => 'NUMERIC',
-        ]]);
+        $this->configureLoop($query, false, $widget);
     }
 
     /** Current author's published events starting today or later, soonest first. */
-    public function configureHostUpcomingQuery($query): void
+    public function configureHostUpcomingQuery($query, ?object $widget = null): void
     {
-        $this->configureHostQuery($query, '>=', 'ASC');
+        $this->configureHostQuery($query, true, $widget);
     }
 
     /** Current author's published events before today, newest first. */
-    public function configureHostPastQuery($query): void
+    public function configureHostPastQuery($query, ?object $widget = null): void
     {
-        $this->configureHostQuery($query, '<', 'DESC');
+        $this->configureHostQuery($query, false, $widget);
     }
 
-    private function configureHostQuery(mixed $query, string $compare, string $order): void
+    /** Scope the date loop to the current host, including the missing-host case. */
+    private function configureHostQuery(mixed $query, bool $upcoming, ?object $widget): void
     {
         if (!$query instanceof WP_Query) {
             return;
         }
 
         $hostId = HostContext::currentAuthorId();
-        $query->set('post_type', 'event');
-        $query->set('post_status', 'publish');
-        $query->set('ignore_sticky_posts', true);
-        $query->set('meta_key', 'start_date_timestamp');
-        $query->set('orderby', 'meta_value_num');
-        $query->set('order', $order);
-        $query->set('meta_query', [[
-            'key' => 'start_date_timestamp',
-            'value' => EventDates::startOfToday(),
-            'compare' => $compare,
-            'type' => 'NUMERIC',
-        ]]);
-
+        $this->configureLoop($query, $upcoming, $widget);
         if ($hostId > 0) {
             $query->set('author', $hostId);
             return;

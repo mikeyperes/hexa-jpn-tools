@@ -45,14 +45,16 @@
 
 ### Host directory and Claim a Profile listing
 
+- **Does:** Shares host counts and upcoming dates across the directory, event cards and map. Counts refresh when Core records an event change and at the start of each local day.
 - **Use:** `[hexa_search id="jpn_hosts"]` or `[hexa_search id="jpn_hosts_claim"]` for the searchable host directory and claim listing.
 - **Code:** `src/Hosts/HostDirectory.php`.
 
 ### Event quick filters and live site search
 
+- **Does:** Filters and orders event loops with a single start-date lookup. Paginated grids and Load More retain their result totals.
 - **Use:** `[jpn_event_filters]` above the existing Elementor loop, or `[hexa_search id="jpn_site"]` on the search page.
 - **Style:** `style="none"` omits the JPN quick-filter styling.
-- **Code:** `src/Search/EventFilters.php`, `src/Search/SiteSearch.php`.
+- **Code:** `src/Search/EventFilters.php`, `src/Search/SiteSearch.php`, `src/Events/EventQueries.php`, `src/Events/EventRelations.php`.
 
 ### Event calendar and host map
 

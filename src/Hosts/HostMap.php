@@ -93,7 +93,10 @@ final class HostMap
             ] + $this->lightbox->labels(),
             // Short cache so a "recently added" marker in a host card clears soon after its window ends.
             'cache_ttl' => 900,
-            'cache_version' => HEXA_JPN_TOOLS_VERSION,
+            // Summary: refresh host highlights on the directory's local date boundary.
+            // Issue: a map built just before midnight could retain yesterday's counts.
+            // Solution: use the same event revision and day as the host cards.
+            'cache_version' => $this->directory->statsVersion(),
             'class' => 'jpn-hosts-map',
         ]);
     }

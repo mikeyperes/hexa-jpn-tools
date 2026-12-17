@@ -148,30 +148,35 @@ final class EventQueries
         return ['posts' => $posts, 'total' => $total, 'page' => $page];
     }
 
-    public function upcoming(int $limit = 1, bool $featuredOnly = false): array
+    /** Use one start timestamp for both date selection and ordering. */
+    public function startDateArguments(int $cutoff, bool $upcoming): array
     {
-        $metaQuery = [[
-            'key' => 'start_date_timestamp',
-            'value' => time(),
-            'compare' => '>=',
-            'type' => 'NUMERIC',
-        ]];
-        if ($featuredOnly) {
-            $metaQuery[] = ['key' => 'featured_event', 'value' => '1', 'compare' => '='];
-        }
-
-        $query = new WP_Query([
+        // Summary: filter and sort on the same numeric WordPress metadata clause.
+        // Issue: a separate meta_key and date meta_query joined every event's metadata twice.
+        // Solution: the primary clause carries the comparison, leaving extra joins for other fields.
+        return [
             'post_type' => 'event',
             'post_status' => 'publish',
-            'posts_per_page' => max(1, min(20, $limit)),
-            'no_found_rows' => true,
             'ignore_sticky_posts' => true,
             'meta_key' => 'start_date_timestamp',
+            'meta_value' => $cutoff,
+            'meta_compare' => $upcoming ? '>=' : '<',
+            'meta_type' => 'NUMERIC',
             'orderby' => 'meta_value_num',
-            'order' => 'ASC',
-            'meta_query' => $metaQuery,
-        ]);
+            'order' => $upcoming ? 'ASC' : 'DESC',
+        ];
+    }
 
-        return $query->posts;
+    /** Return the next published events from this instant, optionally limited to featured events. */
+    public function upcoming(int $limit = 1, bool $featuredOnly = false): array
+    {
+        $args = $this->startDateArguments(time(), true);
+        $args['posts_per_page'] = max(1, min(20, $limit));
+        $args['no_found_rows'] = true;
+        if ($featuredOnly) {
+            $args['meta_query'] = [['key' => 'featured_event', 'value' => '1', 'compare' => '=']];
+        }
+
+        return (new WP_Query($args))->posts;
     }
 }

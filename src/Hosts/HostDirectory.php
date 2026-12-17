@@ -10,6 +10,7 @@ use Hexa\JpnTools\Events\EventDates;
 use Hexa\JpnTools\Events\RecentlyAdded;
 use Hexa\JpnTools\Rest\HostController;
 use Hexa\JpnTools\Submissions\SubmissionConfig;
+use Hexa\PluginCore\Map\MapLocations;
 use Hexa\PluginCore\Search\SearchRegistry;
 
 /**
@@ -27,6 +28,7 @@ final class HostDirectory
 
     /** @var array<int,array{total:int,upcoming:int,next_ts:int,last_ts:int}>|null */
     private ?array $stats = null;
+    private string $statsVersion = '';
 
     public function __construct(private EventDates $dates)
     {
@@ -85,7 +87,7 @@ final class HostDirectory
                 'results_many' => __('%d hosts', 'hexa-jpn-tools'),
             ],
             'cache_ttl' => 300,
-            'cache_version' => HEXA_JPN_TOOLS_VERSION,
+            'cache_version' => $this->statsVersion(),
             'class' => 'jpn-hosts-directory',
         ];
         SearchRegistry::register(self::PROFILE, $config);
@@ -467,6 +469,12 @@ final class HostDirectory
             . '</article>';
     }
 
+    /** Keep Core's directory and map payloads on the same event revision and local day. */
+    public function statsVersion(): string
+    {
+        return md5(HEXA_JPN_TOOLS_VERSION . '|' . MapLocations::generation() . '|' . EventDates::startOfToday());
+    }
+
     /**
      * Event statistics for every host with events, from one aggregate query.
      *
@@ -474,12 +482,25 @@ final class HostDirectory
      */
     private function stats(): array
     {
-        if ($this->stats !== null) {
+        // Summary: share one host aggregate across page builds until local midnight.
+        // Issue: request-only memoization rescanned all events for every host card page.
+        // Solution: Core advances the map generation after event saves, trash and metadata
+        // changes. Bypass stored results during that write and isolate concurrent rebuilds.
+        $version = $this->statsVersion();
+        $writing = has_action('shutdown', [MapLocations::class, 'bump']) !== false;
+        if (!$writing && $this->stats !== null && $this->statsVersion === $version) {
             return $this->stats;
         }
 
+        $key = 'hexa_jpn_host_stats_' . $version;
+        $cached = $writing ? false : get_transient($key);
+        if (is_array($cached)) {
+            $this->statsVersion = $version;
+            return $this->stats = $cached;
+        }
+
         global $wpdb;
-        [$today] = $this->dates->calendarWindow('today');
+        [$today, $tomorrow] = $this->dates->calendarWindow('today');
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT p.post_author AS host_id,
                     COUNT(*) AS total,
@@ -495,14 +516,23 @@ final class HostDirectory
             $today
         ), ARRAY_A);
 
+        if ($wpdb->last_error !== '' || !is_array($rows)) {
+            return [];
+        }
+
+        $this->statsVersion = $version;
         $this->stats = [];
-        foreach ((array) $rows as $row) {
+        foreach ($rows as $row) {
             $this->stats[(int) $row['host_id']] = [
                 'total' => (int) $row['total'],
                 'upcoming' => (int) $row['upcoming'],
                 'next_ts' => (int) $row['next_ts'],
                 'last_ts' => (int) $row['last_ts'],
             ];
+        }
+
+        if (!$writing) {
+            set_transient($key, $this->stats, max(1, $tomorrow - time()));
         }
 
         return $this->stats;
