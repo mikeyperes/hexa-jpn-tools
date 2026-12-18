@@ -156,10 +156,63 @@ final class HostController
             'slug' => (string) $host->user_nicename,
             'area_term_id' => self::normalizeAreaId(get_user_meta($host->ID, 'area', true)) ?: null,
             'auto_approve' => rest_sanitize_boolean(get_user_meta($host->ID, 'jpn_auto_approve', true)),
-            'website' => esc_url_raw((string) get_user_meta($host->ID, 'website', true)),
+            'website' => self::publicWebsite($host),
             'instagram_handle' => self::extractInstagramHandle($instagram),
             'host_code_configured' => trim((string) get_user_meta($host->ID, 'jpn_host_code', true)) !== '',
+        ] + self::publicProfile($host);
+    }
+
+    /**
+     * The host's website: its public profile field first, then the address saved on its account.
+     *
+     * Summary: gives the one website a host publishes.
+     * Issue: only the `website` profile field was read, which no host has filled in; the address every host does
+     * have sits on the account (`user_url`), so every host reached the app without a website.
+     * Solution: read the same two places the public contact link already reads (HostContact::website), in that order.
+     * Test: tests/wp-rest-fixture.php (host public profile).
+     */
+    private static function publicWebsite(WP_User $host): string
+    {
+        $url = trim((string) get_user_meta($host->ID, 'website', true)) ?: trim((string) $host->user_url);
+        if ($url !== '' && !preg_match('#^https?://#i', $url)) {
+            $url = 'https://' . $url;
+        }
+
+        return (string) esc_url_raw($url, ['http', 'https']);
+    }
+
+    /**
+     * What a host publishes about itself beyond its website and Instagram: contact fields, its text and its photo.
+     * Only the public profile fields are read; the account (login) email is never included.
+     *
+     * @return array{email:string,phone:string,whatsapp_url:string,facebook_url:string,description:string,photo:array{url:string,width:int,height:int}|null}
+     */
+    private static function publicProfile(WP_User $host): array
+    {
+        $meta = static fn (string $key): string => trim((string) get_user_meta($host->ID, $key, true));
+        $email = $meta('email');
+
+        return [
+            'email' => is_email($email) ? $email : '',
+            'phone' => sanitize_text_field($meta('phone')),
+            'whatsapp_url' => sanitize_text_field($meta('whatsapp_url')),
+            'facebook_url' => (string) esc_url_raw($meta('facebook_url'), ['http', 'https']),
+            'description' => trim(wp_strip_all_tags($meta('description'))),
+            'photo' => self::photo($host->ID),
         ];
+    }
+
+    /** The host's uploaded photo at a size a phone draws as a round picture, or null when it has none. */
+    private static function photo(int $hostId): ?array
+    {
+        global $wpdb;
+        $attachmentId = (int) get_user_meta($hostId, $wpdb->get_blog_prefix() . 'user_avatar', true);
+        $image = $attachmentId > 0 ? wp_get_attachment_image_src($attachmentId, 'medium') : false;
+        if (!is_array($image) || \Hexa\JpnTools\Hosts\HostAvatar::url($hostId, 'medium') === '') {
+            return null;
+        }
+
+        return ['url' => (string) $image[0], 'width' => (int) $image[1], 'height' => (int) $image[2]];
     }
 
     /** Share the integration handle rules with the host profile form. */

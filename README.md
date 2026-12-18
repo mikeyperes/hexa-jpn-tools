@@ -30,6 +30,12 @@
 - **Use:** WordPress Events, Services, and Users. Event time calculations use the site's configured timezone.
 - **Code:** `src/ContentTypes/`.
 
+### Host public profile for the app
+
+- **Does:** Each host row of `GET /wp-json/hexa-jpn/v1/settings` carries what the host publishes about itself: website (the profile field, else the address on its account), Instagram, public email, phone, WhatsApp, Facebook, its text and its uploaded photo (`photo`: `url`, `width`, `height`). The account (login) email is never included.
+- **Use:** Code.Hexa copies these into the phone app's host pages. A host fills them on My Profile; staff on the user's edit screen.
+- **Code:** `src/Rest/HostController.php` (`summary`, `publicProfile`).
+
 ### Pages and sitemaps
 
 - **Does:** Catalogs ordinary pages and declares Rank Math recommendations for the plugin's event, service and area sitemaps.

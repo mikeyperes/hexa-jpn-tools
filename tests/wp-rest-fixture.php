@@ -90,7 +90,7 @@ try {
     $settingsData = (array) $settings->get_data();
     $expect($settings->get_status() === 200, 'authenticated settings returns HTTP 200');
     foreach ((array) ($settingsData['hosts'] ?? []) as $host) {
-        $expect(array_keys((array) $host) === ['id', 'display_name', 'slug', 'area_term_id', 'auto_approve', 'website', 'instagram_handle', 'host_code_configured'], 'manifest host row uses the bounded public contract');
+        $expect(array_keys((array) $host) === ['id', 'display_name', 'slug', 'area_term_id', 'auto_approve', 'website', 'instagram_handle', 'host_code_configured', 'email', 'phone', 'whatsapp_url', 'facebook_url', 'description', 'photo'], 'manifest host row uses the bounded public contract');
     }
     foreach ((array) ($settingsData['areas'] ?? []) as $area) {
         $expect(array_keys((array) $area) === ['id', 'name', 'slug'], 'manifest area row uses the bounded public contract');
@@ -120,7 +120,7 @@ try {
     ]);
     $hostPatchData = (array) $hostPatch->get_data();
     $expect($hostPatch->get_status() === 200 && ($hostPatchData['result'] ?? null) === 'updated', 'administrator can update the bounded host fields');
-    $expect(array_keys((array) ($hostPatchData['host'] ?? [])) === ['id', 'display_name', 'slug', 'area_term_id', 'auto_approve', 'website', 'instagram_handle', 'host_code_configured'], 'host PATCH returns the safe manifest summary shape');
+    $expect(array_keys((array) ($hostPatchData['host'] ?? [])) === ['id', 'display_name', 'slug', 'area_term_id', 'auto_approve', 'website', 'instagram_handle', 'host_code_configured', 'email', 'phone', 'whatsapp_url', 'facebook_url', 'description', 'photo'], 'host PATCH returns the safe manifest summary shape');
     $expect(($hostPatchData['host']['host_code_configured'] ?? false) === true, 'host PATCH returns code presence only');
     $expect(!str_contains((string) wp_json_encode($hostPatchData), $token . '-private'), 'host PATCH never returns the private host code');
     $expect((string) get_user_meta($createdUserId, 'instagram_handle', true) === 'hexa.jpn_fixture', 'host PATCH stores the canonical Instagram handle');
