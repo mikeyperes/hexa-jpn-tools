@@ -17,9 +17,17 @@
 
 ## Features
 
+### Verified Profiles for hosts and members
+
+- **Does** Publishes read-only copies of WordPress hosts and public app profiles through SMP Verified Profiles. Host cards and former author addresses lead to the host page. Member pages use usernames, carry noindex and stay out of sitemaps.
+- **Switch** Settings → JPN Tools → Verified Profiles (`hexa_jpn_tools_verified_profiles`). Off by default. Supply the city slug, public API root and excluded usernames for each site.
+- **Use** Configure the two types and default template in SMP, then run bounded passes with `wp jpn profiles sync`. See [setup, discovery limits and privacy](docs/verified-profiles.md).
+- **Extend** Implement `MemberSource` to change discovery independently of public profile reads. The existing JPN claim form remains the only claim action.
+- **Code** `src/VerifiedProfiles/ProfileModule.php`, `src/Hosts/HostDirectory.php`, `src/Submissions/SubmissionForms.php`.
+
 ### JPN Tools dashboard
 
-- **Does:** Opens Submissions, Emails, Notifications, Latest Video, Shortcodes, Sitemaps, Update Center and Hexa WP Core under Settings → JPN Tools. Section and status links navigate to their selected views. Old dashboard links retain their selected view and query parameters.
+- **Does:** Opens Submissions, Emails, Notifications, Latest Video, Shortcodes, Verified Profiles, Sitemaps, Update Center and Hexa WP Core under Settings → JPN Tools. Section and status links navigate to their selected views. Old dashboard links retain their selected view and query parameters.
 - **Use:** The Notifications tab preserves the stored message fields and exports event photo ZIPs for Today, Tomorrow and the next seven days.
 - **Extend:** `hexa_jpn_tools_dashboard_tabs`, `hexa_jpn_tools_render_dashboard_tab`, and `hexa_jpn_tools_dashboard_tab_groups` add and arrange sections.
 - **Code:** `src/Admin/Dashboard.php`, `src/Admin/EventExports.php`.

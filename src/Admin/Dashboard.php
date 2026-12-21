@@ -10,6 +10,7 @@ use Hexa\JpnTools\Integration\CoreIntegration;
 use Hexa\JpnTools\PluginMetadata;
 use Hexa\JpnTools\Shortcodes\ShortcodeCatalog;
 use Hexa\JpnTools\Sitemaps\SitemapTypes;
+use Hexa\JpnTools\VerifiedProfiles\Settings as ProfileSettings;
 use Hexa\PluginCore\CorePackageUpdates\CorePackagePanelRenderer;
 use Hexa\PluginCore\Fields\FieldGroups;
 use Hexa\PluginCore\Fields\Form;
@@ -107,7 +108,7 @@ final class Dashboard
         $tabs = apply_filters(self::TABS_FILTER, $tabs);
         $groups = [
             ['label' => __('Events', PluginMetadata::SLUG), 'tabs' => ['notifications', 'latest-video']],
-            ['label' => __('Website', PluginMetadata::SLUG), 'tabs' => ['shortcodes', 'sitemaps']],
+            ['label' => __('Website', PluginMetadata::SLUG), 'tabs' => ['shortcodes', 'verified-profiles', 'sitemaps']],
             ['label' => __('Maintenance', PluginMetadata::SLUG), 'tabs' => ['update-center', 'hexa-core']],
         ];
 
@@ -147,6 +148,7 @@ final class Dashboard
             ->add(new TabDefinition('shortcodes', __('Shortcodes', PluginMetadata::SLUG), static function (): void {
                 echo (new ShortcodeDisplayRenderer())->render(ShortcodeCatalog::displayRows());
             }))
+            ->add(new TabDefinition('verified-profiles', __('Verified Profiles', PluginMetadata::SLUG), [ProfileSettings::class, 'render']))
             ->add(new TabDefinition('sitemaps', __('Sitemaps', PluginMetadata::SLUG), static function (): void {
                 SitemapsPanel::render(SitemapTypes::SLUG);
             }))

@@ -220,6 +220,7 @@ final class HostDirectory
         }
 
         cache_users($ids);
+        do_action('hexa_jpn_tools_prepare_host_links', $ids);
         $stats = $this->stats();
         $events = $this->cardEvents($ids);
         $areaNames = [];
@@ -472,7 +473,7 @@ final class HostDirectory
     /** Keep Core's directory and map payloads on the same event revision and local day. */
     public function statsVersion(): string
     {
-        return md5(HEXA_JPN_TOOLS_VERSION . '|' . MapLocations::generation() . '|' . EventDates::startOfToday());
+        return md5(HEXA_JPN_TOOLS_VERSION . '|' . (int) has_action('hexa_jpn_tools_prepare_host_links') . '|' . MapLocations::generation() . '|' . EventDates::startOfToday());
     }
 
     /**

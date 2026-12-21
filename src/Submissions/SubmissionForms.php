@@ -10,6 +10,7 @@ use Hexa\JpnTools\Hosts\HostAvatar;
 use Hexa\JpnTools\PluginMetadata;
 use Hexa\JpnTools\Rest\HostController;
 use Hexa\JpnTools\Shortcodes\ShortcodeCatalog;
+use Hexa\JpnTools\VerifiedProfiles\Entries;
 use Hexa\PluginCore\WpAdminAjax\AjaxRequest;
 use InvalidArgumentException;
 use Throwable;
@@ -142,13 +143,22 @@ final class SubmissionForms
         exit;
     }
 
-    /** Place a claim link on the current host's actual author profile. */
+    /** Place the existing JPN claim link on the host's public page. */
     public function claimLink(): void
     {
-        if ($this->claimLinkPrinted || !is_author()) {
+        if ($this->claimLinkPrinted) {
             return;
         }
-        $host = get_queried_object();
+        // Summary: keep the same claim form reachable after the author redirect.
+        // Issue: a managed single host page has a post as its queried object, not a user.
+        // Solution: resolve only the linked host on enabled sites and keep the author fallback.
+        $host = is_author() ? get_queried_object() : null;
+        if (is_singular('host') && has_action('hexa_jpn_tools_prepare_host_links')) {
+            $id = (int) get_post_meta(get_queried_object_id(), Entries::SOURCE, true);
+            if ($id && $id === (int) get_post_field('post_author', get_queried_object_id())) {
+                $host = get_userdata($id);
+            }
+        }
         if (!$host instanceof WP_User || !in_array(HostRole::ROLE, $host->roles, true)) {
             return;
         }

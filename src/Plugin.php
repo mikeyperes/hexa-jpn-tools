@@ -37,6 +37,7 @@ use Hexa\JpnTools\Search\EventFilters;
 use Hexa\JpnTools\Search\SiteSearch;
 use Hexa\JpnTools\Sitemaps\SitemapTypes;
 use Hexa\JpnTools\Submissions\SubmissionsModule;
+use Hexa\JpnTools\VerifiedProfiles\ProfileModule;
 
 /** Boots the JPN modules after WordPress selects the shared Core package. */
 final class Plugin
@@ -86,6 +87,7 @@ final class Plugin
         SitemapTypes::register();
         (new SubmissionsModule())->register();
         (new HostPortal())->register();
+        (new ProfileModule())->register();
         (new NotificationDashboard($queries, $dates))->register();
         $relations->register();
         $downloads = new PhotoDownloads($queries, $dates);
