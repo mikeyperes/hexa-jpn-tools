@@ -130,6 +130,25 @@ final class EventDates
         return ['date' => $date, 'time' => $dateOnly ? '' : $this->formatTimestamp($start, 'g:i A')];
     }
 
+    /** Use one site-local label for a member's grid and standalone event list. */
+    public function memberLabel(int $start, bool $allDay, bool $dateOnly = false): string
+    {
+        // Summary: use the short upcoming format and the complete calendar date for past events.
+        // Issue: a fixed timestamp printed midnight on all-day events and repeated the current year.
+        // Solution: respect the recorded precision and compare years in the site's own timezone.
+        if ($start <= 0) {
+            return '';
+        }
+        $now = time();
+        if ($dateOnly || $start <= $now) {
+            return $this->formatTimestamp($start, 'D, M j, Y');
+        }
+        $when = $this->when($start, 0, $allDay);
+        $year = $this->formatTimestamp($start, 'Y');
+        $suffix = $year === $this->formatTimestamp($now, 'Y') ? '' : ', ' . $year;
+        return $when['date'] . $suffix . ($when['time'] === '' ? '' : ' · ' . $when['time']);
+    }
+
     public function formatTimestamp(int $timestamp, string $format): string
     {
         return (new DateTimeImmutable('@' . (string) $timestamp))

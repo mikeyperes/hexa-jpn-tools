@@ -82,7 +82,7 @@ Inside the Loop Item use the **current event** for all bindings.
 
 - Title uses Elementor **Post Title**. Link the title or card with **Post URL**.
 - Image uses **Featured Image**, resolution **Thumbnail** (150 × 150 on Miami). The grid and list shortcode both set the alt text to the event title without changing the media library.
-- `[jpn_event_field key="start_datetime"]` shows the local start, for example Dec 22, 2026, 6:00 PM. `[jpn_event_field key="start_date"]` shows Dec 22, 2026. Both follow the site's timezone, America/New_York on Miami.
+- `[jpn_event_field key="start_datetime"]` shows Tue, Dec 22 · 6:00 PM or Wed, Jan 13, 2027 · 7:00 PM when the year differs. All-day events omit the time. Past events always show the year and omit the time, for example Thu, Dec 17, 2026. Use `[jpn_event_field key="start_date"]` for that date-only format in either grid. Both follow the site's timezone, America/New_York on Miami.
 - `[jpn_event_field key="venue_area"]` shows United Methodist Church, West Palm Beach, or just the area when the venue is absent. A repeated area appears once.
 - `[jpn_member_event_maybe]` shows **Maybe** only for that member's upcoming maybe answer. Put it alone in a Shortcode widget for automatic omission when empty.
 
@@ -101,7 +101,7 @@ The class names below are the styling contract. The past list uses `jpn-member-e
       <img class="jpn-member-event__image" src="…" alt="Grocery Packing Effort">
       <span class="jpn-member-event__title">Grocery Packing Effort</span>
     </a>
-    <time class="jpn-member-event__date" datetime="2026-12-22T23:00:00Z">December 22, 2026</time>
+    <time class="jpn-member-event__date" datetime="2026-12-22T23:00:00Z">Tue, Dec 22 · 6:00 PM</time>
     <span class="jpn-member-event__venue">United Methodist Church</span>
     <span class="jpn-member-event__host">Kohl Jewish Volunteer Center</span>
     <span class="jpn-member-event__status">going</span>

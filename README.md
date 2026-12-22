@@ -27,7 +27,7 @@
 
 ### Member event lists
 
-- **Does:** Shows a member's published local events. Upcoming includes going and maybe, past includes going only.
+- **Does:** Shows a member's published local events. Upcoming includes going and maybe, past includes going only. Local start labels omit the time for all-day and past events.
 - **Switch:** The existing Verified Profiles setting enables the data. Place a grid or shortcode to display it.
 - **Use:** Elementor Query IDs `jpn_member_upcoming_events` and `jpn_member_past_events`, or `[jpn_member_events period="upcoming"]` and `[jpn_member_events period="past"]`.
 - **Example:** [Loop Item fields, empty sections, shortcode options and unstyled markup](docs/verified-profiles.md#member-events-in-elementor).

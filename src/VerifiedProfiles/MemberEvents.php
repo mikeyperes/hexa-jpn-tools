@@ -5,6 +5,7 @@ declare(strict_types=1);
 
 namespace Hexa\JpnTools\VerifiedProfiles;
 
+use Hexa\JpnTools\Events\EventDates;
 use Hexa\PluginCore\Fields\Field;
 
 /** Keep time-sensitive attendance separate from the app's event discovery window. */
@@ -114,10 +115,12 @@ final class MemberEvents
     /** Resolve the same published rows as the grid plus current site media and dates. */
     public static function rows(int $member, string $period): array
     {
+        $dates = new EventDates();
         $rows = self::select(self::available($member), $period, time());
         foreach ($rows as $id => $row) {
             $rows[$id]['image'] = get_post_thumbnail_id($id);
-            $rows[$id]['date'] = wp_date(get_option('date_format'), strtotime($row['starts_at']));
+            $rows[$id]['date'] = $dates->memberLabel(strtotime($row['starts_at']),
+                get_post_meta($id, 'start_date_precision', true) === 'date');
         }
         return array_values($rows);
     }
