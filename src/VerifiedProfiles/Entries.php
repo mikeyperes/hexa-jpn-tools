@@ -97,7 +97,8 @@ final class Entries
         foreach ($fields as $key => $value) {
             if ($value === '' || $value === []) {
                 // Core removes the row children and hidden field references along with the count.
-                if ($type === 'profile' && in_array($key, [MemberFields::ROLE, MemberFields::ANSWERS], true)) {
+                if ($type === 'profile' && (in_array($key, [MemberFields::ROLE, MemberFields::BIO, MemberFields::ANSWERS], true)
+                    || in_array($key, MemberFields::EVENTS, true))) {
                     Field::delete($key, $saved);
                 } else {
                     delete_post_meta($saved, $key);
@@ -117,6 +118,9 @@ final class Entries
         delete_post_meta($saved, '_wp_old_slug');
         update_post_meta($saved, self::VERSION, $version);
         clean_post_cache($saved);
+        if ($type === 'profile') {
+            do_action('litespeed_purge_post', $saved);
+        }
         foreach (array_unique(array_filter([$previous, get_permalink($saved)])) as $url) {
             do_action('litespeed_purge_url', $url);
         }

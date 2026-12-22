@@ -34,7 +34,8 @@ Use `[jpn_member_field key="role"]`. The default `format="text"` returns escaped
 | --- | --- | --- |
 | `name` | `post_title` | Public display name, falling back to the username |
 | `username` | `_hexa_jpn_tools_member_username` | Public app username |
-| `role` | `jpn_member_role` | Public answer with the app key `bio` |
+| `role` or `title` | `jpn_member_role` | Public `title` only, empty when not provided |
+| `bio` | `jpn_member_bio` | Public `bio` only |
 | `photo` | `photo_gallery[0].url` | Remote public photo URL |
 | `member_since` | `_jpn_member_since` | Membership date as supplied by the app |
 | `verified` | `_jpn_member_verified` | `1` when verified, otherwise empty |
@@ -60,8 +61,54 @@ Core group `group_jpn_profile` defines `field_jpn_profile_role` and the `jpn_mem
 | `question` | `field_jpn_profile_question` | `jpn_member_answers_N_question` |
 | `answer` | `field_jpn_profile_answer` | `jpn_member_answers_N_answer` |
 
-The repeater stores its row count under `jpn_member_answers`. Core reads its subfields together. The role is separate and appears only once in the existing SMP `biography` alongside the other answers. The SMP `profile_type` stays `person`. Neither legacy field is a shortcode key.
+The repeater stores its row count under `jpn_member_answers`. Core reads its subfields together. The role and bio are separate and excluded from repeated answers. SMP `biography` still combines both with the other answers in app order. The SMP `profile_type` stays `person`. Neither legacy field is a shortcode key.
 
 A valid refresh replaces the role and rows, removing withdrawn values. New public questions need no template change in the full list. Contact details and internal identifiers are excluded. A profile lookup requires HTTP 404 and error code `not_found` to remove the managed entry. Message wording has no effect.
+
+## Member events in Elementor
+
+The enabled profile refresh reads `/m/jpn-rsvp/people/{ref}` once per eligible profile. No front-end request, script or new schedule is needed. Two Core repeaters, `jpn_member_upcoming` and `jpn_member_past`, store the local event ID, public title, UTC start, venue or area, host and status. A failed, incomplete or rate-limited response leaves both saved lists intact. Valid empty lists remove the saved rows. Only the profile endpoint can remove a member.
+
+Both views require a published, unprotected event on this site. They use its current permalink, featured image and start timestamp. At the start instant a going answer moves to past and a maybe answer disappears. Upcoming runs soonest first and past runs newest first. LiteSpeed tags the profile with its event posts so edits, withdrawals from publication and deletions invalidate the page. Its cache lifetime is capped at the next start. A changed member snapshot purges the member post and its URLs.
+
+### Native Loop Grid
+
+Use the same Loop Item template in both grids. Set Source to Events, Items Per Page to **8**, Pagination to **Load on Click**, button text to **Load more**, and Individual Pagination to **Yes**. Leave exclusions, duplicate avoidance, offsets and date filters off. Each grid retains its page number and reads the outer member or Elementor's local pagination base URL. A missing member or empty selection returns no posts.
+
+- Upcoming Query ID `jpn_member_upcoming_events`. Set Advanced → CSS Classes to `jpn-member-has-upcoming` on the enclosing container to hide its heading and grid together when empty.
+- Past Query ID `jpn_member_past_events`. Use `jpn-member-has-past` on the past container. Either class also works on the grid widget alone. Enter class names without a dot. Editing controls remain visible.
+
+Inside the Loop Item use the **current event** for all bindings.
+
+- Title uses Elementor **Post Title**. Link the title or card with **Post URL**.
+- Image uses **Featured Image**, resolution **Thumbnail** (150 × 150 on Miami). The grid and list shortcode both set the alt text to the event title without changing the media library.
+- `[jpn_event_field key="start_datetime"]` shows the local start, for example Dec 22, 2026, 6:00 PM. `[jpn_event_field key="start_date"]` shows Dec 22, 2026. Both follow the site's timezone, America/New_York on Miami.
+- `[jpn_event_field key="venue_area"]` shows United Methodist Church, West Palm Beach, or just the area when the venue is absent. A repeated area appears once.
+- `[jpn_member_event_maybe]` shows **Maybe** only for that member's upcoming maybe answer. Put it alone in a Shortcode widget for automatic omission when empty.
+
+### Unstyled shortcode lists
+
+Use `[jpn_member_events period="upcoming"]` (the default) and `[jpn_member_events period="past"]`. An empty list returns empty text. Core omits the standalone Shortcode widget on public pages. To hide its surrounding heading as well, use the matching container class above.
+
+For a single value use `[jpn_member_events period="upcoming" index="1" part="title"]`. The first row is 1 by default. Parts are `title`, `date`, `venue`, `host`, `image` (URL), `url` (event page), `status` and `count` (whole list, empty when none). The list uses the local **medium** featured image (within 300 × 300 on Miami) with WordPress responsive attributes and the title as alt text. Missing images, venues and hosts have no placeholder.
+
+The class names below are the styling contract. The past list uses `jpn-member-events--past` in place of `jpn-member-events--upcoming`. No plugin styles or scripts are attached. WordPress supplies the actual image attributes.
+
+```html
+<ul class="jpn-member-events jpn-member-events--upcoming">
+  <li class="jpn-member-event">
+    <a class="jpn-member-event__link" href="/event/grocery-packing-effort/">
+      <img class="jpn-member-event__image" src="…" alt="Grocery Packing Effort">
+      <span class="jpn-member-event__title">Grocery Packing Effort</span>
+    </a>
+    <time class="jpn-member-event__date" datetime="2026-12-22T23:00:00Z">December 22, 2026</time>
+    <span class="jpn-member-event__venue">United Methodist Church</span>
+    <span class="jpn-member-event__host">Kohl Jewish Volunteer Center</span>
+    <span class="jpn-member-event__status">going</span>
+  </li>
+</ul>
+```
+
+Refresh an existing member alone with `wp jpn profiles sync --member=<username>`. This uses the same worker lock and leaves host synchronization and discovery cursors alone.
 
 To check a refreshed member, run `wp eval-file wp-content/plugins/hexa-jpn-tools/tests/wp-member-fields.php <username>`. The check renders a temporary Image widget in memory, checks missing values, reads the stored values and simulates missing-profile responses without deleting a member.

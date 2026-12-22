@@ -37,12 +37,14 @@ final class ProfileModule
         }
         MemberFields::register();
         MemberShortcodes::register();
+        (new MemberEventLoops())->register();
+        add_action('template_redirect', [MemberEvents::class, 'cachePage']);
         add_action('elementor/dynamic_tags/register', [$this, 'registerPhotoTag']);
         (new Routing())->register();
         (new Hosts())->register();
         add_filter('map_meta_cap', [Entries::class, 'protect'], 99, 4);
         add_filter('wp_revisions_to_keep', [Entries::class, 'revisions'], 99, 2);
-        add_action(self::HOOK, [$this, 'run']);
+        add_action(self::HOOK, [$this, 'run'], 10, 0);
         if (defined('WP_CLI') && WP_CLI) {
             \WP_CLI::add_command('jpn profiles sync', [$this, 'command']);
         }
@@ -61,14 +63,25 @@ final class ProfileModule
         WpCronTask::unschedule_hook(self::HOOK);
     }
 
-    /** Report a single bounded pass for initial setup and operational checks. */
-    public function command(): void
+    /**
+     * Refresh a bounded batch or one managed member without moving the discovery cursor.
+     *
+     * ## OPTIONS
+     *
+     * [--member=<username>]
+     * : Refresh only this existing managed profile.
+     */
+    public function command(array $args, array $options): void
     {
-        \WP_CLI::line((string) wp_json_encode($this->run()));
+        $username = $options['member'] ?? null;
+        if ($username === '') {
+            \WP_CLI::error('Supply a managed member username.');
+        }
+        \WP_CLI::line((string) wp_json_encode($this->run($username)));
     }
 
     /** One worker at a time. The lock expires after an interrupted batch. */
-    public function run(): array
+    public function run(?string $username = null): array
     {
         if (!has_action(self::HOOK, [$this, 'run'])) {
             return ['disabled' => true];
@@ -82,11 +95,20 @@ final class ProfileModule
         }
         try {
             $settings = Settings::read();
-            $result = ['hosts' => (new Hosts())->batch()];
+            $result = $username === null ? ['hosts' => (new Hosts())->batch()] : [];
             if ($settings['api'] && $settings['city']) {
                 $api = new PublicApi($settings['api']);
                 $source = new RsvpSource($api, $settings['city']);
-                $result['members'] = (new Members($source, $api, $settings['exclude']))->batch();
+                $members = new Members($source, $api, $settings['exclude']);
+                if ($username === null) {
+                    $result['members'] = $members->batch();
+                } else {
+                    $post = get_page_by_path(str_replace('.', '-dot_', $username), OBJECT, ['profile']);
+                    if (!$post || get_post_meta($post->ID, Entries::USERNAME, true) !== $username) {
+                        return ['unknown_member' => true];
+                    }
+                    $result['members'] = [$members->refresh((string) get_post_meta($post->ID, Entries::SOURCE, true))];
+                }
             }
             return $result;
         } finally {

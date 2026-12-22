@@ -1,5 +1,5 @@
 <?php
-/** Refresh members independently from their event attendance. */
+/** Refresh public profiles and attendance together, independent of RSVP discovery. */
 
 declare(strict_types=1);
 
@@ -51,7 +51,7 @@ final class Members
     }
 
     /** Replace omitted values, including newly hidden answers, on every valid snapshot. */
-    private function refresh(string $ref): array
+    public function refresh(string $ref): array
     {
         if ($ref === '') {
             return ['invalid reference'];
@@ -73,7 +73,8 @@ final class Members
             }
             return ['excluded', $username];
         }
-        $bio = [];
+        $biography = [];
+        $bio = '';
         $role = '';
         $answers = [];
         foreach ($profile['answers'] ?? [] as $answer) {
@@ -84,24 +85,32 @@ final class Members
                 || self::contact($answer['key']) || self::contact($label) || self::contact($value)) {
                 continue;
             }
-            // Keep the existing SMP biography in app order for pages that already use it.
-            if ($key === 'bio') {
+            // Summary: keep the public title, bio and question list separate.
+            // Issue: the old mapping put long bios on the role line and repeated the new title in answers.
+            // Solution: route each reserved key once, preserving SMP's combined biography in app order.
+            // Test: tests/wp-member-fields.php checks both standalone fields and the answer list.
+            if ($key === 'title') {
                 $role = $value;
-                $bio[] = $role;
+                $biography[] = $role;
+            } elseif ($key === 'bio') {
+                $bio = $value;
+                $biography[] = $bio;
             } else {
                 $answers[] = ['answer_key' => $key, 'question' => $label, 'answer' => $value];
-                $bio[] = $label . ': ' . $value;
+                $biography[] = $label . ': ' . $value;
             }
         }
         $photo = $this->api->photo($profile['photo'] ?? '');
         $fields = [
-            'profile_type' => 'person', 'biography' => implode("\n\n", $bio),
+            'profile_type' => 'person', 'biography' => implode("\n\n", $biography),
             MemberFields::ROLE => $role,
+            MemberFields::BIO => $bio,
             MemberFields::ANSWERS => $answers,
             'photo_gallery' => $photo ? [['url' => $photo]] : [],
             '_jpn_member_since' => sanitize_text_field($profile['member_since']),
             '_jpn_member_verified' => !empty($profile['verified']) ? '1' : '',
         ];
+        $fields += MemberEvents::snapshot($this->api->get('/m/jpn-rsvp/people/' . rawurlencode($ref)));
         foreach (MemberFields::LINKS as $key) {
             $fields['url_' . $key] = $this->url($profile['links'][$key] ?? '');
         }

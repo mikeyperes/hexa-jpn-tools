@@ -2,6 +2,7 @@
 /** Check published member fields and simulate API failures without changing a post. */
 
 use Hexa\JpnTools\VerifiedProfiles\Entries;
+use Hexa\JpnTools\VerifiedProfiles\MemberEvents;
 use Hexa\JpnTools\VerifiedProfiles\MemberFields;
 use Hexa\JpnTools\VerifiedProfiles\PublicApi;
 use Hexa\PluginCore\Fields\Field;
@@ -35,13 +36,16 @@ final class JpnMemberFieldsCheck
             $id = $post->ID;
             $this->expect(do_shortcode('[jpn_member_field key="username"]') === esc_html($username), 'username');
             $this->expect(do_shortcode('[jpn_member_field key="role"]') === esc_html(get_post_meta($id, 'jpn_member_role', true)), 'role');
+            $this->expect(do_shortcode('[jpn_member_field key="bio"]') === esc_html(get_post_meta($id, 'jpn_member_bio', true)), 'bio');
+            $this->expect(do_shortcode('[jpn_member_field key="title"]') === do_shortcode('[jpn_member_field key="role"]'), 'title alias');
+            $this->attendance($id);
             $this->expect(do_shortcode('[jpn_member_field key="' . Entries::SOURCE . '"]') === '', 'non-public key');
             $this->expect(do_shortcode('[jpn_member_answer key=""]') === '', 'empty answer key');
             $rows = Field::get(MemberFields::ANSWERS, $id) ?: [];
             $this->expect(count($rows) === (int) get_post_meta($id, 'jpn_member_answers', true), 'repeater count');
             $lines = [];
             foreach ($rows as $index => $row) {
-                $this->expect($row['answer_key'] !== 'bio', 'role excluded from answer list');
+                $this->expect(!in_array($row['answer_key'], ['title', 'bio'], true), 'title and bio excluded from answer list');
                 foreach (['question', 'answer'] as $part) {
                     $tag = sprintf('[jpn_member_answer key="%s" part="%s"]', $row['answer_key'], $part);
                     $stored = get_post_meta($id, 'jpn_member_answers_' . $index . '_' . $part, true);
@@ -69,6 +73,47 @@ final class JpnMemberFieldsCheck
         }
         $this->missingProfile();
         WP_CLI::success($this->checks . ' member field checks passed.');
+    }
+
+    /** Check the start boundary, failed and empty replies, and both real paginated queries without saving. */
+    private function attendance(int $id): void
+    {
+        $now = time();
+        $rows = [];
+        foreach (['going', 'maybe'] as $i => $status) {
+            $rows[] = ['event_id' => $i + 1, 'status' => $status, 'starts_at' => gmdate('Y-m-d\TH:i:s\Z', $now)];
+        }
+        $this->expect(count(MemberEvents::select($rows, 'upcoming', $now - 1)) === 2, 'before start');
+        $this->expect(MemberEvents::select($rows, 'upcoming', $now) === [], 'at start');
+        $this->expect(array_keys(MemberEvents::select($rows, 'past', $now)) === [1], 'only going rolls over');
+        $this->expect(MemberEvents::snapshot(null) === [] && MemberEvents::snapshot(['past' => []]) === [], 'preserve on failure');
+        $empty = MemberEvents::snapshot(['upcoming' => [], 'past' => []]);
+        $this->expect($empty === array_fill_keys(array_values(MemberFields::EVENTS), []), 'withdraw both lists');
+
+        $previous = get_query_var('pagination_base_url');
+        try {
+            set_query_var('pagination_base_url', get_permalink($id));
+            foreach (array_keys(MemberFields::EVENTS) as $period) {
+                $tag = '[jpn_member_events period="' . $period . '"]';
+                $list = do_shortcode($tag);
+                $ids = array_map('intval', array_column(MemberEvents::rows($id, $period), 'event_id'));
+                $this->expect(substr_count($list, '<li class="jpn-member-event">') === count($ids), $period . ' list');
+                $this->expect(($list === '') === !$ids, $period . ' empty wrapper');
+                $query = new WP_Query();
+                $query->set('posts_per_page', 2);
+                $query->set('paged', 2);
+                do_action('elementor/query/jpn_member_' . $period . '_events', $query);
+                $this->expect($query->get('post__in') === ($ids ?: [0]), $period . ' grid selection');
+                $page = new WP_Query($query->query_vars);
+                $this->expect(wp_list_pluck($page->posts, 'ID') === array_slice($ids, 2, 2), $period . ' second page');
+            }
+            set_query_var('pagination_base_url', 'https://example.invalid/profile/unknown/');
+            $query = new WP_Query();
+            do_action('elementor/query/jpn_member_upcoming_events', $query);
+            $this->expect($query->get('post__in') === [0], 'never fall back to all events');
+        } finally {
+            set_query_var('pagination_base_url', $previous);
+        }
     }
 
     /** Check the real tag and widget against the current snapshot without saving a template. */

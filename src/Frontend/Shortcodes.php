@@ -59,6 +59,9 @@ final class Shortcodes
             'day' => $start > 0 ? $this->dates->formatTimestamp($start, 'j') : '',
             'month' => $start > 0 ? $this->dates->formatTimestamp($start, 'M') : '',
             'relative' => $this->relativeDate($start),
+            'start_datetime' => $start > 0 ? $this->dates->formatTimestamp($start, 'M j, Y, g:i A') : '',
+            'start_date' => $start > 0 ? $this->dates->formatTimestamp($start, 'M j, Y') : '',
+            'venue_area' => $this->venueArea($eventId, $area),
             'date_long' => $start > 0 ? $this->dates->formatTimestamp($start, 'l, F j') : '',
             'time_range' => html_entity_decode($this->timeRange(), ENT_QUOTES, 'UTF-8'),
             'where' => $this->eventWhere($eventId),
@@ -389,6 +392,14 @@ final class Shortcodes
             }
         }
         return __('Event Details', 'hexa-jpn-tools');
+    }
+
+    /** Name the venue before its area, without repeating the same place or exposing an address. */
+    private function venueArea(int $eventId, string $area): string
+    {
+        $venue = trim((string) get_post_meta($eventId, 'jpn_event_venue_label', true));
+        return $venue === '' || strcasecmp($venue, $area) === 0 ? $area
+            : ($area === '' ? $venue : $venue . ', ' . $area);
     }
 
     /** Where the event happens: the Code.Hexa "where" label, else its area. */
