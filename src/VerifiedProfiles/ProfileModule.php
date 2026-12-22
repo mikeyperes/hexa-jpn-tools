@@ -37,6 +37,7 @@ final class ProfileModule
         }
         MemberFields::register();
         MemberShortcodes::register();
+        add_action('elementor/dynamic_tags/register', [$this, 'registerPhotoTag']);
         (new Routing())->register();
         (new Hosts())->register();
         add_filter('map_meta_cap', [Entries::class, 'protect'], 99, 4);
@@ -46,6 +47,12 @@ final class ProfileModule
             \WP_CLI::add_command('jpn profiles sync', [$this, 'command']);
         }
         WpCronTask::schedule_interval(self::HOOK, self::HOOK, 2 * MINUTE_IN_SECONDS, 'JPN public profiles', [], null, false);
+    }
+
+    /** Load the image tag only after Elementor has loaded its data tag base class. */
+    public function registerPhotoTag(\Elementor\Core\DynamicTags\Manager $manager): void
+    {
+        $manager->register(new MemberPhotoTag());
     }
 
     /** Clean up the single scheduled job when the plugin stops. */

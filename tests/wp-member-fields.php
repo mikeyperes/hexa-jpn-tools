@@ -55,17 +55,73 @@ final class JpnMemberFieldsCheck
                 $expected = $url === '' ? '' : '<a href="' . esc_url($url) . '">' . esc_html($url) . '</a>';
                 $this->expect(do_shortcode('[jpn_member_field key="' . $key . '" format="link"]') === $expected, $key);
             }
+            $this->publicMedia($id);
             $post = clone $post;
             $post->post_status = 'draft';
             $this->expect(do_shortcode('[jpn_member_field key="username"]') === '', 'draft');
+            $this->emptyMedia('draft');
             $post->post_status = 'publish';
             $post->post_type = 'host';
             $this->expect(do_shortcode('[jpn_member_field key="username"][jpn_member_answers]') === '', 'host');
+            $this->emptyMedia('host');
         } finally {
             $post = $previous;
         }
         $this->missingProfile();
         WP_CLI::success($this->checks . ' member field checks passed.');
+    }
+
+    /** Check the real tag and widget against the current snapshot without saving a template. */
+    private function publicMedia(int $id): void
+    {
+        $photo = get_post_meta($id, 'photo_gallery', true)[0]['url'] ?? '';
+        $website = get_post_meta($id, 'url_website', true);
+        $label = do_shortcode('[jpn_member_field key="website_label"]');
+        $this->expect($label === esc_html(untrailingslashit(str_replace('https://', '', $website))), 'website label');
+        $tag = \Elementor\Plugin::$instance->dynamic_tags->create_tag('membercheck', 'jpn-member-photo');
+        $this->expect($tag && in_array('image', $tag->get_categories(), true), 'registered image tag');
+        $this->expect($tag->get_content() === ['id' => '', 'url' => $photo], 'remote photo without attachment');
+        $html = $this->imageWidget();
+        $this->expect($photo === '' ? $html === '' : str_contains($html, 'src="' . esc_url($photo) . '"'), 'image widget');
+        WP_CLI::line('jpn-member-photo = ' . $tag->get_content()['url']);
+        WP_CLI::line('website_label = ' . $label);
+
+        // Simulate withdrawn fields for this post only. Leave the stored snapshot untouched.
+        $missing = static fn ($value, $postId, $key) => $postId === $id && in_array($key, ['photo_gallery', 'url_website'], true)
+            ? [''] : $value;
+        add_filter('get_post_metadata', $missing, 10, 3);
+        try {
+            $this->emptyMedia('withdrawn fields');
+            $this->expect($this->imageWidget() === '', 'no empty widget wrapper or placeholder');
+        } finally {
+            remove_filter('get_post_metadata', $missing, 10);
+        }
+    }
+
+    /** Render a fresh Elementor Image widget to check the complete dynamic binding. */
+    private function imageWidget(): string
+    {
+        $elementor = \Elementor\Plugin::$instance;
+        $binding = $elementor->dynamic_tags->tag_data_to_tag_text('membercheck', 'jpn-member-photo');
+        $widget = $elementor->elements_manager->create_element_instance([
+            'id' => 'memberimage', 'elType' => 'widget', 'widgetType' => 'image',
+            'settings' => ['__dynamic__' => ['image' => $binding]],
+        ]);
+        ob_start();
+        try {
+            $widget->print_element();
+            return trim(ob_get_contents());
+        } finally {
+            ob_end_clean();
+        }
+    }
+
+    /** Confirm both public fields disappear outside an eligible member context. */
+    private function emptyMedia(string $case): void
+    {
+        $image = \Elementor\Plugin::$instance->dynamic_tags->get_tag_data_content('membercheck', 'jpn-member-photo');
+        $this->expect($image === ['id' => '', 'url' => ''], $case . ' photo');
+        $this->expect(do_shortcode('[jpn_member_field key="website_label"]') === '', $case . ' website label');
     }
 
     /** Stub transport locally so a simulated deletion can never reach the importer. */

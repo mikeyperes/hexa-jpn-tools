@@ -22,6 +22,10 @@ The public profile response supplies the username, display name, public answers,
 
 Use a Shortcode widget in the current member's single template or loop item. Each shortcode works only on a published, managed member in the enabled integration. There is no post ID parameter. Missing values, unknown keys, hosts and drafts return empty text. Put one shortcode alone in its widget to have Hexa WP Core omit the empty widget on the public page. Core keeps widgets visible to editors. It leaves surrounding sections and mixed content alone.
 
+### Remote member photo
+
+In an Elementor Image widget, choose Dynamic Tags → Post → **JPN Member Photo** (`jpn-member-photo`). It supplies the current member's public app URL with an empty attachment ID. No file is downloaded. A missing photo leaves the URL empty so Elementor omits the widget. The `photo` shortcode still returns text or a link.
+
 ### Single values
 
 Use `[jpn_member_field key="role"]`. The default `format="text"` returns escaped text, including a photo or link address. For the photo and five web links, `format="link"` returns a plain anchor with the address as its text, for example `[jpn_member_field key="website" format="link"]`. No image, classes, styles or layout elements are added.
@@ -36,6 +40,7 @@ Use `[jpn_member_field key="role"]`. The default `format="text"` returns escaped
 | `verified` | `_jpn_member_verified` | `1` when verified, otherwise empty |
 | `instagram` | `url_instagram` | Instagram URL |
 | `website` | `url_website` | Website URL |
+| `website_label` | Derived from `url_website` | Use `[jpn_member_field key="website_label"]` for plain text without the scheme or trailing slash, e.g. `michaelperes.com`. Paths are preserved. |
 | `facebook` | `url_facebook` | Facebook URL |
 | `linkedin` | `url_linkedin` | LinkedIn URL |
 | `x` | `url_x` | X URL |
@@ -59,4 +64,4 @@ The repeater stores its row count under `jpn_member_answers`. Core reads its sub
 
 A valid refresh replaces the role and rows, removing withdrawn values. New public questions need no template change in the full list. Contact details and internal identifiers are excluded. A profile lookup requires HTTP 404 and error code `not_found` to remove the managed entry. Message wording has no effect.
 
-To check a refreshed member, run `wp eval-file wp-content/plugins/hexa-jpn-tools/tests/wp-member-fields.php <username>`. The check reads the stored values and simulates missing-profile responses without deleting a member.
+To check a refreshed member, run `wp eval-file wp-content/plugins/hexa-jpn-tools/tests/wp-member-fields.php <username>`. The check renders a temporary Image widget in memory, checks missing values, reads the stored values and simulates missing-profile responses without deleting a member.

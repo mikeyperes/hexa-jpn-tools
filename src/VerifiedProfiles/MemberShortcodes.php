@@ -33,24 +33,42 @@ final class MemberShortcodes
             ? $post->ID : 0;
     }
 
-    /** Use the public allowlist instead of treating shortcode input as a meta key. */
-    public static function field(array|string $attributes = []): string
+    /** Share the current member's allowed, unescaped URLs with Elementor. */
+    public static function url(string $key): string
     {
         $id = self::current();
         if (!$id) {
             return '';
         }
+        if ($key === 'photo') {
+            $photo = get_post_meta($id, 'photo_gallery', true)[0]['url'] ?? '';
+            $base = Settings::read()['api'];
+            return $base && is_string($photo) ? (new PublicApi($base))->photo($photo) : '';
+        }
+        return in_array($key, MemberFields::LINKS, true)
+            ? esc_url_raw((string) get_post_meta($id, 'url_' . $key, true), ['https']) : '';
+    }
+
+    /** Use the public allowlist instead of treating shortcode input as a meta key. */
+    public static function field(array|string $attributes = []): string
+    {
         $args = shortcode_atts(['key' => '', 'format' => 'text'], $attributes, 'jpn_member_field');
         $key = $args['key'];
+        if ($key === 'website_label') {
+            return esc_html(rtrim(preg_replace('~^https?://~i', '', self::url('website')), '/'));
+        }
         if ($key === 'photo' || in_array($key, MemberFields::LINKS, true)) {
-            $url = $key === 'photo' ? (get_post_meta($id, 'photo_gallery', true)[0]['url'] ?? '')
-                : get_post_meta($id, 'url_' . $key, true);
+            $url = self::url($key);
             $href = esc_url((string) $url, ['https']);
             if ($href === '') {
                 return '';
             }
             $text = esc_html($url);
             return $args['format'] === 'link' ? '<a href="' . $href . '">' . $text . '</a>' : $text;
+        }
+        $id = self::current();
+        if (!$id) {
+            return '';
         }
         return esc_html((string) match ($key) {
             'name' => get_post_field('post_title', $id, 'raw'),
