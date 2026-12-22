@@ -35,6 +35,8 @@ final class ProfileModule
             }
             return;
         }
+        MemberFields::register();
+        MemberShortcodes::register();
         (new Routing())->register();
         (new Hosts())->register();
         add_filter('map_meta_cap', [Entries::class, 'protect'], 99, 4);

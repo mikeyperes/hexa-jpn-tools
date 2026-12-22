@@ -74,22 +74,35 @@ final class Members
             return ['excluded', $username];
         }
         $bio = [];
+        $role = '';
+        $answers = [];
         foreach ($profile['answers'] ?? [] as $answer) {
             $label = sanitize_text_field($answer['label']);
             $value = sanitize_textarea_field($answer['value'] === true ? 'Yes' : (string) $answer['value']);
-            if (preg_match('/email|phone|whatsapp/i', $answer['key']) || self::contact($value)) {
+            $key = sanitize_key($answer['key']);
+            if ($key === '' || $value === '' || preg_match('/email|phone|whatsapp|(?:^|_)id(?:_|$)|internal/i', $key)
+                || self::contact($answer['key']) || self::contact($label) || self::contact($value)) {
                 continue;
             }
-            $bio[] = ($answer['key'] === 'bio' ? '' : $label . ': ') . $value;
+            // Keep the existing SMP biography in app order for pages that already use it.
+            if ($key === 'bio') {
+                $role = $value;
+                $bio[] = $role;
+            } else {
+                $answers[] = ['answer_key' => $key, 'question' => $label, 'answer' => $value];
+                $bio[] = $label . ': ' . $value;
+            }
         }
         $photo = $this->api->photo($profile['photo'] ?? '');
         $fields = [
             'profile_type' => 'person', 'biography' => implode("\n\n", $bio),
+            MemberFields::ROLE => $role,
+            MemberFields::ANSWERS => $answers,
             'photo_gallery' => $photo ? [['url' => $photo]] : [],
             '_jpn_member_since' => sanitize_text_field($profile['member_since']),
             '_jpn_member_verified' => !empty($profile['verified']) ? '1' : '',
         ];
-        foreach (['instagram', 'website', 'facebook', 'linkedin', 'x'] as $key) {
+        foreach (MemberFields::LINKS as $key) {
             $fields['url_' . $key] = $this->url($profile['links'][$key] ?? '');
         }
         $name = sanitize_text_field($profile['name'] ?? '');

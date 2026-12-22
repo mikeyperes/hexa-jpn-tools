@@ -19,9 +19,9 @@
 
 ### Verified Profiles for hosts and members
 
-- **Does** Publishes read-only copies of WordPress hosts and public app profiles through SMP Verified Profiles. Host cards and former author addresses lead to the host page. Member pages use usernames, carry noindex and stay out of sitemaps.
+- **Does** Publishes read-only copies of WordPress hosts and public app profiles through SMP Verified Profiles. Host cards and former author addresses lead to the host page. Member pages use usernames, carry noindex and stay out of sitemaps. Elementor can place the public role, photo, links and individual or repeated answers with `[jpn_member_field]`, `[jpn_member_answer]` and `[jpn_member_answers]`. Empty standalone widgets disappear on the public page.
 - **Switch** Settings → JPN Tools → Verified Profiles (`hexa_jpn_tools_verified_profiles`). Off by default. Supply the city slug, public API root and excluded usernames for each site.
-- **Use** Configure the two types and default template in SMP, then run bounded passes with `wp jpn profiles sync`. See [setup, discovery limits and privacy](docs/verified-profiles.md).
+- **Use** Configure the two types and default template in SMP, then run bounded passes with `wp jpn profiles sync`. See [setup, Elementor fields, discovery limits and privacy](docs/verified-profiles.md).
 - **Extend** Implement `MemberSource` to change discovery independently of public profile reads. The existing JPN claim form remains the only claim action.
 - **Code** `src/VerifiedProfiles/ProfileModule.php`, `src/Hosts/HostDirectory.php`, `src/Submissions/SubmissionForms.php`.
 

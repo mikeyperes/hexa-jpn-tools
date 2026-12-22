@@ -96,7 +96,12 @@ final class Entries
         }
         foreach ($fields as $key => $value) {
             if ($value === '' || $value === []) {
-                delete_post_meta($saved, $key);
+                // Core removes the row children and hidden field references along with the count.
+                if ($type === 'profile' && in_array($key, [MemberFields::ROLE, MemberFields::ANSWERS], true)) {
+                    Field::delete($key, $saved);
+                } else {
+                    delete_post_meta($saved, $key);
+                }
             } elseif ($key === 'photo_gallery') {
                 // SMP reads remote gallery URLs directly. Never copy a member photo into uploads.
                 update_post_meta($saved, $key, $value);
