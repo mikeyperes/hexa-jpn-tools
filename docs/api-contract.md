@@ -64,3 +64,11 @@ site or guessing whether a write succeeded.
 - `host_code`
 
 The response never returns the host code, only `host_code_configured`.
+
+## Members
+
+`POST /profiles/refresh` accepts `{"ref": "<public reference>"}`, available while
+Verified Profiles is on. The site reads that public profile from its own app API
+and creates, updates or removes the page. `result` is `created`, `updated`,
+`unchanged`, `removed` or `excluded`. Any other result, such as `busy`, answers
+503 and is safe to send again.

@@ -19,11 +19,11 @@
 
 ### Verified Profiles for hosts and members
 
-- **Does** Publishes read-only copies of WordPress hosts and public app profiles through SMP Verified Profiles. Host cards and former author addresses lead to the host page. Member pages use usernames, carry noindex and stay out of sitemaps. Elementor can place the public title (`role`), separate `bio`, photo, links and individual or repeated answers with `[jpn_member_field]`, `[jpn_member_answer]` and `[jpn_member_answers]`. Empty standalone widgets disappear on the public page.
+- **Does** Publishes read-only copies of WordPress hosts and public app profiles through SMP Verified Profiles. Host cards and former author addresses lead to the host page. Member pages use usernames (`/profile/<username>/`), carry noindex and stay out of sitemaps. A public member's page opens the first time it is visited, and a member who makes their profile private in the app loses it at once. Elementor can place the public title (`role`), separate `bio`, photo, links and individual or repeated answers with `[jpn_member_field]`, `[jpn_member_answer]` and `[jpn_member_answers]`. Empty standalone widgets disappear on the public page.
 - **Switch** Settings → JPN Tools → Verified Profiles (`hexa_jpn_tools_verified_profiles`). Off by default. Supply the city slug, public API root and excluded usernames for each site.
 - **Use** Configure the two types and default template in SMP, then run bounded passes with `wp jpn profiles sync`. Use **JPN Member Photo** (`jpn-member-photo`) in an Elementor Image widget for the remote photo and `[jpn_member_field key="website_label"]` for the website without its scheme or trailing slash. See [setup, Elementor fields, discovery limits and privacy](docs/verified-profiles.md).
 - **Extend** Implement `MemberSource` to change discovery independently of public profile reads. The existing JPN claim form remains the only claim action.
-- **Code** `src/VerifiedProfiles/ProfileModule.php`, `src/VerifiedProfiles/MemberPhotoTag.php`, `src/VerifiedProfiles/MemberShortcodes.php`, `src/Hosts/HostDirectory.php`, `src/Submissions/SubmissionForms.php`.
+- **Code** `src/VerifiedProfiles/ProfileModule.php`, `src/VerifiedProfiles/MemberVisits.php`, `src/Rest/ProfileController.php`, `src/VerifiedProfiles/MemberPhotoTag.php`, `src/VerifiedProfiles/MemberShortcodes.php`, `src/Hosts/HostDirectory.php`, `src/Submissions/SubmissionForms.php`.
 
 ### Member event lists
 

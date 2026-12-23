@@ -50,6 +50,16 @@ final class Members
         return $results;
     }
 
+    /** Find a public member by username, then copy them like any other. */
+    public function add(string $username): array
+    {
+        $profile = $this->api->get('/m/user-profile/usernames/' . rawurlencode($username));
+        if ($profile === []) {
+            return ['unknown_member' => true];
+        }
+        return is_string($profile['ref'] ?? null) ? $this->refresh($profile['ref']) : ['unavailable'];
+    }
+
     /** Replace omitted values, including newly hidden answers, on every valid snapshot. */
     public function refresh(string $ref): array
     {

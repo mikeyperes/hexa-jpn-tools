@@ -173,7 +173,14 @@ final class JpnMemberFieldsCheck
     private function missingProfile(): void
     {
         $api = new PublicApi('https://example.org');
-        $path = '/m/user-profile/people/fixture';
+        foreach (['/m/user-profile/people/fixture', '/m/user-profile/usernames/fixture'] as $path) {
+            $this->missingReplies($api, $path);
+        }
+    }
+
+    /** Every reply a missing member can give on one route. */
+    private function missingReplies(PublicApi $api, string $path): void
+    {
         foreach ([
             [404, ['code' => 'not_found'], []],
             [404, ['code' => 'not_found', 'message' => 'Changed wording'], []],

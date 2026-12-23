@@ -5,6 +5,7 @@ declare(strict_types=1);
 
 namespace Hexa\JpnTools\VerifiedProfiles;
 
+use Hexa\JpnTools\Rest\ProfileController;
 use Hexa\PluginCore\WpCronTasks\WpCronTask;
 use SMP\VerifiedProfiles\ProfileTypes\ProfileTypes;
 
@@ -41,6 +42,8 @@ final class ProfileModule
         add_action('template_redirect', [MemberEvents::class, 'cachePage']);
         add_action('elementor/dynamic_tags/register', [$this, 'registerPhotoTag']);
         (new Routing())->register();
+        (new MemberVisits($this))->register();
+        (new ProfileController($this))->register();
         (new Hosts())->register();
         add_filter('map_meta_cap', [Entries::class, 'protect'], 99, 4);
         add_filter('wp_revisions_to_keep', [Entries::class, 'revisions'], 99, 2);
@@ -80,8 +83,58 @@ final class ProfileModule
         \WP_CLI::line((string) wp_json_encode($this->run($username)));
     }
 
-    /** One worker at a time. The lock expires after an interrupted batch. */
+    /** Refresh or remove the one member behind a public reference. */
+    public function refreshMember(string $ref): array
+    {
+        return $this->locked(fn (): array => ($members = $this->members()) ? $members->refresh($ref) : []);
+    }
+
+    /** Copy a member known by username only. A private or missing one answers `unknown_member`. */
+    public function addMember(string $username): array
+    {
+        return $this->locked(fn (): array => ($members = $this->members()) ? $members->add($username) : []);
+    }
+
+    /** One city's members, or null until its API is set. */
+    private function members(): ?Members
+    {
+        $settings = Settings::read();
+        if (!$settings['api'] || !$settings['city']) {
+            return null;
+        }
+        $api = new PublicApi($settings['api']);
+
+        return new Members(new RsvpSource($api, $settings['city']), $api, $settings['exclude']);
+    }
+
+    /** Refresh hosts and members in turn, or one managed member. */
     public function run(?string $username = null): array
+    {
+        return $this->locked(function () use ($username): array {
+            $result = $username === null ? ['hosts' => (new Hosts())->batch()] : [];
+            $members = $this->members();
+            if ($members === null) {
+                return $result;
+            }
+            if ($username === null) {
+                return $result + ['members' => $members->batch()];
+            }
+            $post = get_page_by_path(str_replace('.', '-dot_', $username), OBJECT, ['profile']);
+            if (!$post || get_post_meta($post->ID, Entries::USERNAME, true) !== $username) {
+                return ['unknown_member' => true];
+            }
+
+            return ['members' => [$members->refresh((string) get_post_meta($post->ID, Entries::SOURCE, true))]];
+        });
+    }
+
+    /**
+     * One worker at a time. The lock expires after an interrupted batch.
+     *
+     * It also keeps a profile that just went private from coming back: without it a batch that read the profile a
+     * moment earlier could save it again after its removal.
+     */
+    private function locked(callable $work): array
     {
         if (!has_action(self::HOOK, [$this, 'run'])) {
             return ['disabled' => true];
@@ -94,23 +147,7 @@ final class ProfileModule
             return ['busy' => true];
         }
         try {
-            $settings = Settings::read();
-            $result = $username === null ? ['hosts' => (new Hosts())->batch()] : [];
-            if ($settings['api'] && $settings['city']) {
-                $api = new PublicApi($settings['api']);
-                $source = new RsvpSource($api, $settings['city']);
-                $members = new Members($source, $api, $settings['exclude']);
-                if ($username === null) {
-                    $result['members'] = $members->batch();
-                } else {
-                    $post = get_page_by_path(str_replace('.', '-dot_', $username), OBJECT, ['profile']);
-                    if (!$post || get_post_meta($post->ID, Entries::USERNAME, true) !== $username) {
-                        return ['unknown_member' => true];
-                    }
-                    $result['members'] = [$members->refresh((string) get_post_meta($post->ID, Entries::SOURCE, true))];
-                }
-            }
-            return $result;
+            return $work();
         } finally {
             delete_option(self::LOCK);
         }

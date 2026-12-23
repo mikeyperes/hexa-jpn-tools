@@ -53,10 +53,11 @@ final class PublicApi
         }
         // Summary: recognize a missing public profile by the endpoint's machine-readable response.
         // Issue: changing or translating the app's wording left removed profiles published.
-        // Solution: require HTTP 404 and the not_found code on the two supported routes only.
+        // Solution: require HTTP 404 and the not_found code on the supported routes only.
         // Test: tests/wp-member-fields.php covers changed text, absent messages and unrelated errors.
         if ($status === 404 && ($data['error']['code'] ?? '') === 'not_found'
-            && (str_starts_with($path, '/m/user-profile/people/') || str_starts_with($path, '/m/jpn-rsvp/events/'))) {
+            && (str_starts_with($path, '/m/user-profile/people/') || str_starts_with($path, '/m/user-profile/usernames/')
+                || str_starts_with($path, '/m/jpn-rsvp/events/'))) {
             return [];
         }
         return $status === 200 && $data && !isset($data['error']) ? $data : null;
